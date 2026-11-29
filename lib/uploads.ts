@@ -6,7 +6,7 @@ import { and, count, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { AUDIO_TYPES, MAX_AUDIO_BYTES, type MediaRef } from '@/shared/blocks'
-import { getEntitlements } from '@/shared/entitlements'
+import { editorPhotoLimit } from '@/shared/entitlements'
 import { shareKey, thumbKey } from '@/shared/media'
 
 import { getAccess } from './access'
@@ -85,7 +85,8 @@ async function assertOwnerAndRoom(
     .select({ n: count() })
     .from(schema.media)
     .where(and(eq(schema.media.invitationId, invitationId), eq(schema.media.kind, 'image')))
-  const { photoLimit } = getEntitlements({ plan: access.plan, anonymous: access.ownerAnonymous })
+  // 무료여도 편집기에서는 60장까지 올려 보고 미리 볼 수 있다 (플랜 한도를 넘는 사진은 발행할 때 결제 또는 숨김)
+  const photoLimit = editorPhotoLimit(access.ownerAnonymous)
   if (n >= photoLimit)
     throw new ApiError(409, `사진은 초대장당 ${photoLimit}장까지 올릴 수 있어요.`)
   return { ownerId: access.ownerId }

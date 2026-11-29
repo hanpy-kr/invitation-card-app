@@ -14,6 +14,8 @@ export type EditorEnv = {
   photoCount: number
   /** 사진 한도 (서버가 shared/entitlements.ts로 정해 줌) */
   photoLimit: number
+  /** 이 초대장의 이용권이 주는 사진 수 (넘는 사진은 '프리미엄 기능') */
+  planPhotoLimit: number
   /** 봉투 · 효과가 하객에게 보이는 플랜인지 */
   introEffects: boolean
   /** 결혼 표지 1안 · 3안을 발행할 수 있는 플랜인지 */

@@ -20,7 +20,7 @@ import { isDateVoting, usableOptions } from '@/shared/vote'
 
 import { formatWon, REFUND_NOTICE } from '@/shared/pricing'
 import { useShareGuard } from '@/components/shared/ShareGuard'
-import { PLAN_FEATURES } from '@/shared/entitlements'
+import { PLAN_FEATURES, type PremiumFeature } from '@/shared/entitlements'
 
 import { api } from '../ui/api'
 import MinorNotice from '@/components/ui/MinorNotice'
@@ -48,8 +48,8 @@ type Props = {
   upsell: { price: number | null; openSale: boolean; event: boolean } | null
   /** 결제한 초대장이고 아직 전액 환불 가능(공유 전): 처음 공유할 때 확인 창 */
   shareGuard: boolean
-  /** 프리미엄이 아닌데 1안 · 3안 표지: 발행 막고 결제 또는 2안으로 바꾸기 안내 */
-  coverLock: { label: string; onUseFree: () => void } | null
+  /** 이용권에 없는데 켜 둔 프리미엄 기능: 발행 전 점검에서 결제 또는 끄고 발행 */
+  locked: PremiumFeature[]
 }
 
 /** 발행 · 링크 복사 · 공유 시트 */
@@ -60,14 +60,14 @@ export default function PublishPanel(props: Props) {
   const url = `${siteUrl}/i/${slug}`
   const guard = useShareGuard(id, props.shareGuard)
 
-  async function setPublished(published: boolean) {
+  async function setPublished(published: boolean, withoutPremium = false) {
     setBusy(true)
     setMessage('')
     try {
       if (!(await flush()))
         throw new Error('저장하지 못해서 발행할 수 없어요. 잠시 후 다시 시도해 주세요.')
       const res = await api<{ status: 'draft' | 'published' }>(`/api/invitations/${id}/publish`, {
-        body: { published },
+        body: { published, ...(withoutPremium ? { withoutPremium: true } : {}) },
       })
       onStatus(res.status)
     } catch (err) {
@@ -143,26 +143,49 @@ export default function PublishPanel(props: Props) {
               mediaBaseUrl={props.mediaBaseUrl}
               onShare={props.onShare}
             />
-            {props.coverLock ? (
-              <div className={styles.warnings} role="alert" data-testid="cover-lock">
+            {props.locked.length > 0 ? (
+              <section className={styles.premiumCheck} data-testid="premium-check" aria-label="프리미엄 기능 점검">
+                <strong>켜 둔 프리미엄 기능</strong>
+                <ul>
+                  {props.locked.map((f) => (
+                    <li key={f.key}>{f.label}</li>
+                  ))}
+                </ul>
                 <p>
-                  <strong>{props.coverLock.label} 표지는 프리미엄에서만 발행할 수 있어요.</strong>
-                  <br />
-                  결제하거나 무료인 2안 표지로 바꿔 주세요.
+                  발행하려면 프리미엄을 결제하거나, 프리미엄 기능을 끄고 발행해 주세요. 끄고 발행해도
+                  설정은 지워지지 않고 하객 화면에서만 무료 모양으로 보여요(표지는 2안
+                  {props.locked.some((f) => f.key === 'photos') ? ' · 사진은 앞의 10장만' : ''}
+                  {props.locked.some((f) => f.key === 'madeWith') ? ' · 하단 문구는 보임' : ''}). 나중에
+                  결제하면 그대로 켜져요.
                 </p>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => {
-                    props.coverLock?.onUseFree()
-                    setMessage('2안 표지로 바꿨어요.')
-                  }}
-                >
-                  2안 표지로 바꾸기
-                </button>
-              </div>
+                {props.upsell && props.upsell.price !== null ? (
+                  <a className={styles.premiumBtn} href={`/pay/${id}`}>
+                    프리미엄 결제하기 · {formatWon(props.upsell.price)}
+                  </a>
+                ) : (
+                  <span className={styles.premiumBtn} aria-disabled="true" style={{ opacity: 0.45 }}>
+                    프리미엄 결제하기 (준비 중)
+                  </span>
+                )}
+                {props.upsell && props.upsell.price !== null ? (
+                  <>
+                    <p>초대장 1개당 1회 결제 · 부가세 포함. {REFUND_NOTICE}</p>
+                    <MinorNotice />
+                  </>
+                ) : null}
+                {!props.anonymous ? (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={busy}
+                    onClick={() => setPublished(true, true)}
+                  >
+                    {busy ? '발행하는 중…' : '프리미엄 기능 끄고 발행'}
+                  </button>
+                ) : null}
+              </section>
             ) : null}
-            <PremiumBlock id={id} upsell={props.upsell} />
+            {props.locked.length === 0 ? <PremiumBlock id={id} upsell={props.upsell} /> : null}
             {warnings.length > 0 ? (
               <ul className={styles.warnings} aria-label="발행 전에 확인해 보세요">
                 {warnings.map((w) => (
@@ -190,11 +213,11 @@ export default function PublishPanel(props: Props) {
                   카카오로 로그인하고 발행하기
                 </a>
               </>
-            ) : (
+            ) : props.locked.length > 0 ? null : (
               <button
                 type="button"
                 className={styles.primary}
-                disabled={busy || Boolean(props.coverLock)}
+                disabled={busy}
                 onClick={() => setPublished(true)}
               >
                 {busy ? '발행하는 중…' : '발행하기'}
@@ -237,16 +260,17 @@ export default function PublishPanel(props: Props) {
               </a>
             </div>
             <PremiumBlock id={id} upsell={props.upsell} />
-            {props.canHideMadeWith ? (
-              <label className={styles.checkRow}>
+            <label className={styles.checkRow}>
                 <input
                   type="checkbox"
                   checked={props.meta.share.hideMadeWith}
                   onChange={(e) => props.onShare((s) => ({ ...s, hideMadeWith: e.target.checked }))}
                 />
-                하단 &lsquo;dearday로 만들었어요&rsquo; 문구 숨기기
-              </label>
-            ) : null}
+                <span>
+                  하단 &lsquo;dearday로 만들었어요&rsquo; 문구 숨기기
+                  {!props.canHideMadeWith ? <em className={styles.premiumTag}>프리미엄 기능</em> : null}
+                </span>
+            </label>
             <button
               type="button"
               className={styles.textBtn}

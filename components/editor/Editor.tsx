@@ -7,8 +7,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { BLOCK_LABELS, BLOCK_TYPES, parseBlockConfig, type BlockType } from '@/shared/blocks'
 import { collectMediaRefs } from '@/shared/media'
 import { SINGLE_BLOCK_TYPES, type EditorBlock, type InvitationMeta } from '@/shared/invitation'
-import { templateName } from '@/shared/cover-templates'
-import { coverTemplateLocked, FREE_COVER_TEMPLATE } from '@/shared/entitlements'
 import { withEventDefaults } from '@/shared/templates'
 
 import { api } from '../ui/api'
@@ -28,6 +26,7 @@ import {
 import { BasicsForm, StyleForm } from './MetaForm'
 import PaidWelcome from './PaidWelcome'
 import Preview from './Preview'
+import { lockedPremiumFeatures } from '@/shared/entitlements'
 import PublishPanel from './PublishPanel'
 import { useAutosave, type SaveState } from './useAutosave'
 
@@ -46,6 +45,8 @@ export type EditorProps = {
   isOwner: boolean
   /** 사진 한도 (shared/entitlements.ts) */
   photoLimit: number
+  /** 이 초대장의 이용권이 주는 사진 수(무료 10) */
+  planPhotoLimit: number
   /** 로그인 없이 만든 초대장 → 발행 대신 카카오 로그인 안내 */
   ownerAnonymous: boolean
   /** 결제 플랜에 따른 권한 (shared/entitlements.ts) */
@@ -90,6 +91,7 @@ export default function Editor(props: EditorProps) {
       uploadEnabled: props.uploadEnabled,
       geoSearchEnabled: props.geoSearchEnabled,
       photoLimit: props.photoLimit,
+      planPhotoLimit: props.planPhotoLimit,
       introEffects: props.introEffects,
       coverTemplates: props.coverTemplates,
       photoCount: new Set(
@@ -138,16 +140,20 @@ export default function Editor(props: EditorProps) {
   }
 
   const coverBlock = blocks.find((b) => b.type === 'cover')
-  // 프리미엄이 아닌데 1안 · 3안 표지를 고른 상태: 미리보기는 되지만 발행은 막힘 (shared/entitlements.ts)
-  const coverLock =
-    coverBlock?.visible &&
-    coverBlock.type === 'cover' &&
-    coverBlock.config.layout === 'template' &&
-    coverTemplateLocked(coverBlock.config.template, props)
-      ? { label: templateName(coverBlock.config.template) }
-      : null
-  const useFreeCover = () =>
-    coverBlock ? updateBlock(coverBlock.id)((c) => ({ ...c, template: FREE_COVER_TEMPLATE }) as EditorBlock['config']) : undefined
+  // 이용권에 없는 프리미엄 기능을 켜 둔 상태: 편집 · 미리보기는 누구나 되고, 발행할 때만 결제 (shared/entitlements.ts)
+  const locked = useMemo(
+    () =>
+      lockedPremiumFeatures(
+        { blocks, hideMadeWith: meta.share.hideMadeWith, shareImageId: meta.share.image?.id },
+        {
+          photoLimit: props.planPhotoLimit,
+          canHideMadeWith: props.canHideMadeWith,
+          introEffects: props.introEffects,
+          coverTemplates: props.coverTemplates,
+        },
+      ),
+    [blocks, meta.share, props.planPhotoLimit, props.canHideMadeWith, props.introEffects, props.coverTemplates],
+  )
   const existing = new Set(blocks.map((b) => b.type))
   const addable = BLOCK_TYPES.filter((t) => !(SINGLE_BLOCK_TYPES.includes(t) && existing.has(t)))
 
@@ -201,6 +207,13 @@ export default function Editor(props: EditorProps) {
             {props.adminHub}
           </p>
         ) : null}
+        {status === 'published' && locked.length > 0 ? (
+          <p className={styles.premiumNotice} data-testid="published-premium-notice" role="status">
+            프리미엄 기능({locked.map((f) => f.label).join(' · ')})을 켰어요. 저장은 되지만 하객 화면에는
+            결제하기 전까지 반영되지 않아요.
+            {props.upsell ? <a href={`/pay/${props.id}`}> 프리미엄 결제하기</a> : null}
+          </p>
+        ) : null}
         {save.state === 'error' && save.error ? (
           <p className={styles.saveError}>{save.error}</p>
         ) : null}
@@ -247,6 +260,19 @@ export default function Editor(props: EditorProps) {
                 </div>
               ) : null}
               <StyleForm meta={meta} onChange={setMeta} />
+              <label className={styles.checkRow} data-testid="made-with-toggle">
+                <input
+                  type="checkbox"
+                  checked={meta.share.hideMadeWith}
+                  onChange={(e) =>
+                    setMeta((m) => ({ ...m, share: { ...m.share, hideMadeWith: e.target.checked } }))
+                  }
+                />
+                <span>
+                  하단 &lsquo;dearday로 만들었어요&rsquo; 문구 숨기기
+                  {!props.canHideMadeWith ? <em className={styles.premiumTag}>프리미엄 기능</em> : null}
+                </span>
+              </label>
             </section>
 
             <section className={styles.group} data-en="BLOCKS" aria-label="블록">
@@ -388,17 +414,10 @@ export default function Editor(props: EditorProps) {
                 slug={props.slug}
                 mediaBaseUrl={props.mediaBaseUrl}
                 kakaoJsKey={props.kakaoJsKey}
-                introEffects={props.introEffects}
                 published={status === 'published'}
-                coverLock={
-                  coverLock
-                    ? {
-                        label: coverLock.label,
-                        payHref: props.upsell ? `/pay/${props.id}` : null,
-                        onUseFree: useFreeCover,
-                      }
-                    : null
-                }
+                locked={locked}
+                payHref={props.upsell ? `/pay/${props.id}` : null}
+                onCheck={status === 'published' ? undefined : () => setShowPublish(true)}
               />
             </div>
           </aside>
@@ -421,7 +440,7 @@ export default function Editor(props: EditorProps) {
             canHideMadeWith={props.canHideMadeWith}
             upsell={props.upsell}
             shareGuard={Boolean(props.paid?.refundable)}
-            coverLock={coverLock ? { label: coverLock.label, onUseFree: useFreeCover } : null}
+            locked={locked}
             onClose={() => setShowPublish(false)}
           />
         ) : null}

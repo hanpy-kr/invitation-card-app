@@ -877,3 +877,67 @@ $wide: 960px;
     font-weight: 600;
   }
 }
+
+// 프리미엄 기능 표시 (무료여도 써 보고 미리 볼 수 있고, 발행할 때만 결제)
+.premiumTag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--btn-line, #cbb89c);
+  border-radius: 999px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--muted, #6b6b6b);
+  white-space: nowrap;
+}
+
+.premiumNotice {
+  margin: 0;
+  padding: 10px 16px;
+  background: #fff8e8;
+  color: #7a5b16;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+
+  a {
+    color: inherit;
+    font-weight: 700;
+  }
+}
+
+.premiumCheck {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--btn-line, #cbb89c);
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.6;
+
+  strong {
+    font-size: 15px;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+    list-style: disc;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+
+.previewMadeWith {
+  margin: 0;
+  padding: 28px 0 36px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--muted, #8a8178);
+}

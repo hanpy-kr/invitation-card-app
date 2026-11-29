@@ -12,8 +12,7 @@ import {
 } from '@/shared/blocks'
 import type { EditorBlock, InvitationMeta, SaveInvitationInput } from '@/shared/invitation'
 import { findCover } from '@/shared/covers'
-import { templateName } from '@/shared/cover-templates'
-import { coverTemplateLocked, getEntitlements, type Plan } from '@/shared/entitlements'
+import { editorPhotoLimit, getEntitlements, lockedPremiumFeatures, type Plan } from '@/shared/entitlements'
 import { isFamilyEvent } from '@/shared/pricing'
 import { collectAudioRefs, collectMediaRefs } from '@/shared/media'
 import { buildFromLayout, buildTemplate } from '@/shared/templates'
@@ -45,6 +44,8 @@ export type EditableInvitation = {
   isOwner: boolean
   /** 사진 한도 (shared/entitlements.ts) */
   photoLimit: number
+  /** 이 초대장의 이용권이 주는 사진 수(무료 10) — 넘는 사진은 발행할 때 결제 또는 숨김 */
+  planPhotoLimit: number
   /** 로그인 없이 만든 초대장 (발행하려면 카카오 로그인) */
   ownerAnonymous: boolean
   /** 결제 플랜과 권한 · 결제 안내 (shared/entitlements.ts · pricing.ts) */
@@ -136,7 +137,8 @@ export async function createInvitation(
         'cover',
         choice === 'photo'
           ? { ...(b.config as object), layout: 'photo', designKey: null }
-          : { ...(b.config as object), layout: 'template', designKey: null, template: choice },
+          : // 봉투 · 효과는 프리미엄 기능이라 처음엔 꺼 두고, 편집기에서 고르게 한다
+          { ...(b.config as object), layout: 'template', designKey: null, template: choice, intro: 'none', effect: 'none' },
       )
     }
   }
@@ -247,7 +249,8 @@ export async function getEditableInvitation(
       ),
     mediaCount: Number(row.mediaCount),
     isOwner: row.ownerId === userId,
-    photoLimit: ent.photoLimit,
+    photoLimit: editorPhotoLimit(Boolean(row.owner?.anonymous)),
+    planPhotoLimit: ent.photoLimit,
     ownerAnonymous: Boolean(row.owner?.anonymous),
     plan,
     introEffects: ent.introEffects,
@@ -415,27 +418,36 @@ export async function setPublished(
   id: string,
   userId: string,
   published: boolean,
+  withoutPremium = false,
 ): Promise<{ slug: string; status: 'draft' | 'published' }> {
   if (!isUuid(id)) throw new ApiError(404, '초대장을 찾을 수 없어요.')
   const access = await getAccess(id, userId)
   if (!access) throw new ApiError(404, '초대장을 찾을 수 없어요.')
   if (published && access.ownerAnonymous)
     throw new ApiError(403, '카카오로 로그인하면 발행하고 공유할 수 있어요.')
-  if (published) {
-    // 프리미엄이 아닌데 1안 · 3안 표지로 발행하려 하면 막는다 (shared/entitlements.ts 한 곳의 규칙)
-    const [cv] = await getDb()
-      .select({ config: schema.blocks.config, visible: schema.blocks.visible })
-      .from(schema.blocks)
-      .where(and(eq(schema.blocks.invitationId, id), eq(schema.blocks.type, 'cover')))
-      .limit(1)
-    const cfg = cv?.visible ? parseBlockConfig('cover', cv.config) : null
-    if (
-      cfg?.layout === 'template' &&
-      coverTemplateLocked(cfg.template, getEntitlements({ plan: access.plan }))
+  if (published && !withoutPremium) {
+    // 이용권에 없는 프리미엄 기능을 켜 둔 채 발행하려면 결제하거나 '프리미엄 기능 끄고 발행'을 골라야 한다
+    // (판단은 shared/entitlements.ts 한 곳. 끄고 발행해도 설정은 지우지 않고 하객 화면만 무료 모양)
+    const db = getDb()
+    const [[inv], blockRows] = await Promise.all([
+      db.select({ share: schema.invitations.share }).from(schema.invitations).where(eq(schema.invitations.id, id)),
+      db
+        .select({ type: schema.blocks.type, visible: schema.blocks.visible, config: schema.blocks.config })
+        .from(schema.blocks)
+        .where(eq(schema.blocks.invitationId, id)),
+    ])
+    const share = parseShareOverride(inv?.share)
+    const blocks = blockRows
+      .filter((b) => isBlockType(b.type))
+      .map((b) => ({ type: b.type, visible: b.visible, config: parseBlockConfig(b.type as BlockType, b.config) }))
+    const locked = lockedPremiumFeatures(
+      { blocks, hideMadeWith: share.hideMadeWith, shareImageId: share.image?.id },
+      getEntitlements({ plan: access.plan, anonymous: access.ownerAnonymous }),
     )
+    if (locked.length > 0)
       throw new ApiError(
         403,
-        `${templateName(cfg.template)} 표지는 프리미엄에서만 발행할 수 있어요. 결제하거나 2안 표지로 바꿔 주세요.`,
+        `프리미엄 기능(${locked.map((f) => f.label).join(' · ')})을 켜 두셨어요. 결제하거나 '프리미엄 기능 끄고 발행'을 눌러 주세요.`,
       )
   }
   const [row] = await getDb()

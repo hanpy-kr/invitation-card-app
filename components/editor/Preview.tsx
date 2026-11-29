@@ -6,6 +6,7 @@ import BlockRenderer from '@/components/blocks/BlockRenderer'
 import type { BlockContext } from '@/components/blocks/types'
 import type { Block } from '@/shared/blocks'
 import type { EditorBlock, InvitationMeta } from '@/shared/invitation'
+import type { PremiumFeature } from '@/shared/entitlements'
 import { FONTS } from '@/shared/fonts'
 import { designCoverOf } from '@/shared/covers'
 import { resolveFont, themeStyle } from '@/shared/themes'
@@ -18,20 +19,23 @@ export default function Preview({
   slug,
   mediaBaseUrl,
   kakaoJsKey,
-  introEffects,
   published,
-  coverLock,
+  locked,
+  payHref,
+  onCheck,
 }: {
   meta: InvitationMeta
   blocks: EditorBlock[]
   slug: string
   mediaBaseUrl: string
   kakaoJsKey: string
-  introEffects: boolean
   /** 발행 전이면 옅은 SAMPLE 표시를 깔아 캡처본이 진짜 초대장으로 쓰이지 않게 함 */
   published: boolean
-  /** 프리미엄이 아닌데 1안 · 3안 표지를 고른 경우: 미리보기는 보여 주되 SAMPLE 표시 + 안내 */
-  coverLock: { label: string; payHref: string | null; onUseFree: () => void } | null
+  /** 이용권에 없는 프리미엄 기능을 켜 둔 경우: 미리보기는 그대로 보여 주되 SAMPLE 표시 + 안내 */
+  locked: PremiumFeature[]
+  payHref: string | null
+  /** 발행 전 점검 열기 (발행 전일 때만) */
+  onCheck?: () => void
 }) {
   const ctx: BlockContext = {
     slug,
@@ -40,8 +44,8 @@ export default function Preview({
     eventAt: meta.eventAt,
     mediaBaseUrl,
     kakaoJsKey,
-    introEffects,
-    // 미리보기는 누구나 볼 수 있다 (발행할 때만 프리미엄 필요)
+    // 미리보기는 누구나 모든 프리미엄 기능을 써 볼 수 있다 (발행할 때만 결제)
+    introEffects: true,
     coverTemplates: true,
     preview: true,
   }
@@ -72,7 +76,7 @@ export default function Preview({
   const cover = view.find((b) => b.type === 'cover' && b.visible)
   const hasIntro =
     cover?.type === 'cover' &&
-    cover.config.layout === 'design' &&
+    (cover.config.layout === 'design' || cover.config.layout === 'template') &&
     (cover.config.intro !== 'none' || cover.config.effect !== 'none')
   return (
     <div
@@ -84,7 +88,7 @@ export default function Preview({
       }}
     >
       {fontCss ? <link rel="stylesheet" href={fontCss} precedence="font" /> : null}
-      {hasIntro ? (
+      {hasIntro && locked.length === 0 ? (
         <button
           type="button"
           className={styles.replayPreview}
@@ -93,22 +97,39 @@ export default function Preview({
           ↻ 다시 재생
         </button>
       ) : null}
-      {published && !coverLock ? null : <div className={styles.sampleMark} aria-hidden="true" />}
-      {coverLock ? (
-        <div className={styles.coverLock} role="status">
-          <strong>{coverLock.label} 표지는 발행하려면 프리미엄이 필요해요</strong>
-          <span>미리보기는 누구나 볼 수 있어요. 2안 표지는 무료예요.</span>
+      {published && locked.length === 0 ? null : <div className={styles.sampleMark} aria-hidden="true" />}
+      {locked.length > 0 ? (
+        <div className={styles.coverLock} role="status" data-testid="preview-premium">
+          <strong>프리미엄 기능을 써 보는 중이에요</strong>
+          <span>
+            {locked.map((f) => f.label).join(' · ')}
+            {published
+              ? ' — 하객 화면에는 결제하기 전까지 반영되지 않아요.'
+              : ' — 미리보기는 누구나 볼 수 있고, 발행할 때만 결제가 필요해요.'}
+          </span>
           <div>
-            {coverLock.payHref ? <a href={coverLock.payHref}>프리미엄 결제하기</a> : null}
-            <button type="button" onClick={coverLock.onUseFree}>
-              2안으로 바꾸기
-            </button>
+            {payHref ? <a href={payHref}>프리미엄 결제하기</a> : null}
+            {hasIntro ? (
+              <button type="button" onClick={() => setPlay((n) => n + 1)}>
+                ↻ 다시 재생
+              </button>
+            ) : null}
+            {onCheck ? (
+              <button type="button" onClick={onCheck}>
+                발행 전 점검
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
       <div key={play}>
         <BlockRenderer blocks={view} ctx={ctx} />
       </div>
+      {meta.share.hideMadeWith ? null : (
+        <p className={styles.previewMadeWith} data-testid="preview-made-with">
+          dearday로 만든 초대장
+        </p>
+      )}
       {view.every((b) => !b.visible) ? (
         <p className={styles.previewEmpty}>보이는 블록이 없어요.</p>
       ) : null}

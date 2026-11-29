@@ -117,3 +117,31 @@
   color: #d64545;
   margin-top: 6px;
 }
+
+.premiumNote {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff8e8;
+  color: #7a5b16;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+
+  b {
+    margin-right: 4px;
+  }
+}
+
+.premiumBadge {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(53, 41, 31, 0.85);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.6;
+  pointer-events: none;
+}

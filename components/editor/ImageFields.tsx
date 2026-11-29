@@ -137,6 +137,12 @@ export function GalleryField({
           {images.length}장 · 초대장 전체 {env.photoCount}/{env.photoLimit}장
         </em>
       </span>
+      {env.photoCount > env.planPhotoLimit ? (
+        <p className={styles.premiumNote} data-testid="photo-premium-note">
+          <b>프리미엄 기능</b> {env.planPhotoLimit}장을 넘는 사진은 미리보기에서는 보이고, 발행할 때
+          결제하거나 앞의 {env.planPhotoLimit}장만 보이게 발행해요(나머지는 지우지 않고 숨겨요).
+        </p>
+      ) : null}
       {images.length > 0 ? (
         <ul className={styles.grid}>
           {images.map((img, idx) => (
@@ -145,6 +151,9 @@ export function GalleryField({
                 src={mediaSrc(env.mediaBaseUrl, img.thumb ? thumbKey(img.key) : img.key)}
                 alt={`사진 ${idx + 1}`}
               />
+              {idx >= env.planPhotoLimit - (env.photoCount - images.length) ? (
+                <span className={styles.premiumBadge}>프리미엄</span>
+              ) : null}
               <div className={styles.tools}>
                 <button
                   type="button"

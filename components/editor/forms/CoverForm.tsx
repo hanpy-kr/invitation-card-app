@@ -18,6 +18,7 @@ import CoverTemplatePicker from '../CoverTemplatePicker'
 import { Segmented, Select, TextField, Toggle } from '../fields'
 import { useEditorEnv } from '../context'
 import { SingleImageField } from '../ImageFields'
+import editorStyles from '../Editor.module.scss'
 import styles from './CoverForm.module.scss'
 import { patcher, type FormProps } from './types'
 
@@ -73,8 +74,10 @@ export default function CoverForm({
   const fxControls = (
     <>
     {!env.introEffects ? (
-      <p className={styles.hint}>
-        봉투 열기 · 떨어지는 효과는 프리미엄에서 하객에게 보여요. 미리보기에서는 볼 수 있어요.
+      <p className={styles.hint} data-testid="fx-premium-hint">
+        <em className={editorStyles.premiumTag} style={{ marginLeft: 0, marginRight: 6 }}>프리미엄 기능</em>
+        봉투 열기 · 떨어지는 효과는 미리보기에서 누구나 써 볼 수 있어요. 발행할 때 결제하거나
+        끄고 발행할 수 있어요.
       </p>
     ) : null}
     <Segmented
@@ -212,8 +215,8 @@ export default function CoverForm({
           />
           {coverTemplateLocked(config.template, env) ? (
             <p className={styles.hint}>
-              {templateName(config.template)} 표지는 누구나 골라서 미리 볼 수 있어요. 발행하려면
-              프리미엄이 필요해요(2안은 무료).
+              {templateName(config.template)} 표지는 누구나 골라서 미리 볼 수 있어요. 발행할 때
+              결제하거나 2안으로 발행해요(2안은 무료).
             </p>
           ) : null}
           <TextField
@@ -261,6 +264,7 @@ export default function CoverForm({
             </>
           ) : null}
           <p className={styles.hint}>한국어 이름 · 예식장은 표지에 나오지 않고 본문에서 보여요.</p>
+          {fxControls}
         </>
       ) : null}
       {config.layout === 'design' ? (

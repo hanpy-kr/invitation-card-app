@@ -51,7 +51,11 @@ export const saveInvitationSchema = z.object({
 })
 export type SaveInvitationInput = z.infer<typeof saveInvitationSchema>
 
-export const publishSchema = z.object({ published: z.boolean() })
+export const publishSchema = z.object({
+  published: z.boolean(),
+  /** 켜 둔 프리미엄 기능을 끄고(= 하객 화면에서만 무료 모양) 발행. 설정값은 지우지 않음 */
+  withoutPremium: z.boolean().optional(),
+})
 
 /** 한 초대장에 하나만 둘 수 있는 블록 */
 export const SINGLE_BLOCK_TYPES: readonly (typeof BLOCK_TYPES)[number][] = [

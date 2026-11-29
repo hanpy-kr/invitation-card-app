@@ -12,7 +12,7 @@ export const POST = handle(
   async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
     const session = await requireApiSession(req)
     const { id } = await params
-    const { published } = await readJson(req, publishSchema)
-    return json(await setPublished(id, session.userId, published))
+    const { published, withoutPremium } = await readJson(req, publishSchema)
+    return json(await setPublished(id, session.userId, published, withoutPremium))
   },
 )

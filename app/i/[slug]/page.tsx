@@ -7,7 +7,7 @@ import type { BlockContext } from '@/components/blocks/types'
 import { fontCssHref, preloadDisplayFont } from '@/lib/fonts/display-font'
 import { getPublishedInvitation } from '@/lib/invitations'
 import { getMediaBaseUrl } from '@/lib/media'
-import { getEntitlements } from '@/shared/entitlements'
+import { getEntitlements, trimGuestPhotos } from '@/shared/entitlements'
 import { siteUrl } from '@/lib/site'
 import {
   absolute,
@@ -88,7 +88,10 @@ export default async function InvitationPage({ params }: Props) {
       <main className={styles.column} data-guest-column>
         {/* 홈 '예시 초대장 보기'에만: 캡처해 그대로 쓰기 어렵게 옅은 대각선 표시. 사용자 초대장에는 없음 */}
         {inv.slug === SAMPLE_SLUG ? <div className={styles.sampleMark} aria-hidden="true" /> : null}
-        <BlockRenderer blocks={inv.blocks} ctx={ctx} />
+        <BlockRenderer
+          blocks={trimGuestPhotos(inv.blocks, inv.share.image?.id, ent.photoLimit)}
+          ctx={ctx}
+        />
         <ViewBeacon slug={inv.slug} />
         <LargeTextToggle />
         <GuestFooter

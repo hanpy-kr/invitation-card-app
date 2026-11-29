@@ -39,6 +39,7 @@ export default async function EditPage({
       geoSearchEnabled={kakaoConfigured()}
       isOwner={inv.isOwner}
       photoLimit={inv.photoLimit}
+      planPhotoLimit={inv.planPhotoLimit}
       ownerAnonymous={inv.ownerAnonymous}
       introEffects={inv.introEffects}
       coverTemplates={inv.coverTemplates}

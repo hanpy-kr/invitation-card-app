@@ -1,3 +1,4 @@
+import { collectMediaRefs } from './media'
 import { MEETUP_EVENT_UNTIL } from './pricing'
 
 /**
@@ -124,3 +125,90 @@ export function resolvePlan(input: Parameters<typeof planDecision>[0]): Plan {
  * (스키마 상한이 photoLimit보다 작으면 올린 사진을 저장하지 못함).
  */
 export const PHOTO_LIMIT_CAP = 60
+
+/**
+ * 편집기에서 올릴 수 있는 사진 수. 무료여도 PHOTO_LIMIT_CAP장까지 올려 보고 미리 볼 수 있다
+ * ('써 보고 발행할 때 결제'). 플랜 한도(photoLimit)를 넘는 사진은 발행할 때 결제하거나 숨김 선택.
+ * 로그인 없이 만드는 중(anonymous)이면 그대로 3장.
+ */
+export function editorPhotoLimit(anonymous?: boolean): number {
+  return anonymous ? ANONYMOUS_PHOTO_LIMIT : PHOTO_LIMIT_CAP
+}
+
+/** 프리미엄 기능 하나 (발행 전 점검 · 미리보기 안내에 보이는 이름) */
+export interface PremiumFeature {
+  key: 'cover' | 'envelope' | 'effect' | 'photos' | 'madeWith'
+  label: string
+}
+
+type FeatureBlock = { type: string; visible: boolean; config: unknown }
+
+/**
+ * 이 초대장이 켜 둔 프리미엄 기능 중 `ent`(이 초대장의 이용권)에 없는 것들.
+ * 비어 있으면 그대로 발행해도 된다. 목록은 설정값을 지우지 않는다 — 발행 때 '끄고 발행'을 고르면
+ * 하객 화면에서만 무료 모양으로 보이고(coverTemplateLocked · introEffects · trimGuestPhotos · canHideMadeWith),
+ * 나중에 결제하면 설정 그대로 켜진다.
+ */
+export function lockedPremiumFeatures(
+  doc: { blocks: FeatureBlock[]; hideMadeWith: boolean; shareImageId?: string | null },
+  ent: Entitlements,
+): PremiumFeature[] {
+  const out: PremiumFeature[] = []
+  const cover = doc.blocks.find((b) => b.type === 'cover' && b.visible)?.config as
+    | { layout?: string; template?: string; intro?: string; effect?: string }
+    | undefined
+  if (cover?.layout === 'template' && cover.template && coverTemplateLocked(cover.template, ent))
+    out.push({ key: 'cover', label: `${cover.template === 'a' ? '1안' : cover.template === 'c' ? '3안' : cover.template} 표지` })
+  if ((cover?.layout === 'template' || cover?.layout === 'design') && !ent.introEffects) {
+    if (cover.intro && cover.intro !== 'none')
+      out.push({ key: 'envelope', label: `봉투 열기(${INTRO_NAMES[cover.intro] ?? cover.intro})` })
+    if (cover.effect && cover.effect !== 'none')
+      out.push({ key: 'effect', label: `떨어지는 효과(${EFFECT_NAMES[cover.effect] ?? cover.effect})` })
+  }
+  const ids = new Set(
+    [...collectMediaRefs(doc.blocks.filter((b) => b.visible)).map((r) => r.id), ...(doc.shareImageId ? [doc.shareImageId] : [])],
+  )
+  if (ids.size > ent.photoLimit)
+    out.push({ key: 'photos', label: `사진 ${ids.size}장 (${ent.photoLimit}장까지 무료)` })
+  if (doc.hideMadeWith && !ent.canHideMadeWith) out.push({ key: 'madeWith', label: '하단 문구 숨기기' })
+  return out
+}
+
+const INTRO_NAMES: Record<string, string> = { seal: '도장 봉투', door: '리본 카드', book: '책 표지' }
+const EFFECT_NAMES: Record<string, string> = {
+  petal: '꽃잎',
+  snow: '눈',
+  party: '풍선 · 색종이',
+  bubble: '비눗방울',
+  leaf: '잎사귀',
+  ginkgo: '은행잎',
+}
+
+/**
+ * 하객 화면: 이용권의 사진 한도를 넘는 사진첩 사진은 숨긴다(앞에서부터 limit장만, 지우지 않음).
+ * 표지 · 공유 카드 사진을 먼저 세고, 남은 칸을 사진첩이 순서대로 채운다.
+ */
+export function trimGuestPhotos<B extends { type: string; config: unknown }>(
+  blocks: B[],
+  shareImageId: string | null | undefined,
+  limit: number,
+): B[] {
+  const used = new Set<string>(shareImageId ? [shareImageId] : [])
+  for (const b of blocks) {
+    if (b.type === 'cover') {
+      const img = (b.config as { image?: { id: string } | null }).image
+      if (img) used.add(img.id)
+    }
+  }
+  return blocks.map((b) => {
+    if (b.type !== 'gallery') return b
+    const images = (b.config as { images?: { id: string }[] }).images ?? []
+    const kept = images.filter((img) => {
+      if (used.has(img.id)) return true
+      if (used.size >= limit) return false
+      used.add(img.id)
+      return true
+    })
+    return kept.length === images.length ? b : { ...b, config: { ...(b.config as object), images: kept } }
+  })
+}

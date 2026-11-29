@@ -20,6 +20,9 @@ const cx = classNames.bind(styles)
 
 /** 봉투(리본 카드 · 책 표지) 안에 보이는 표지 그림: 템플릿 표지를 줄여 찍은 정적 이미지 */
 const TEMPLATE_CARD: Record<string, string> = {
+  a: '/covers/templates/a-card-560.webp',
+  b: '/covers/templates/b-card-560.webp',
+  c: '/covers/templates/c-card-560.webp',
   x: '/covers/templates/xmas-card-560.webp',
 }
 
@@ -33,8 +36,8 @@ export default function Cover({ config, ctx }: { config: CoverConfig; ctx: Block
       title: ctx.title,
       dateVoting: ctx.dateVoting,
     })
-    // 봉투 · 떨어지는 효과: 디자인 표지와 같은 방식으로 템플릿 표지에서도 동작 (기본은 없음 → 결혼 표지는 그대로)
-    const fx = key === 'x' && ctx.introEffects
+    // 봉투 · 떨어지는 효과: 디자인 표지와 같은 방식으로 템플릿 표지(1 · 2 · 3안, 금박)에서도 동작 (기본은 없음)
+    const fx = ctx.introEffects
     const effect = fx && config.effect !== 'none' ? config.effect : null
     const intro = fx && config.intro !== 'none' ? config.intro : null
     if (!effect && !intro) return face
