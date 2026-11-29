@@ -359,7 +359,7 @@ async function main() {
   }
   await page.goto(`${BASE}/pricing`)
   const footer = await page.locator('footer').innerText()
-  check(footer.includes('통신판매업 신고번호 신고 준비 중') && footer.includes('사업자등록번호 207-39-62795'), '푸터: 통신판매업 신고 준비 중(다른 값은 그대로)')
+  check(footer.includes('통신판매업 신고번호 제2026-서울강남-06792호') && footer.includes('사업자등록번호 207-39-62795'), '푸터: 통신판매업 신고번호 · 사업자등록번호 표시(11/27 신고 완료)')
   const pricingText = await page.locator('main').innerText()
   check(pricingText.includes('환불은 그로블에서 신청해 주세요.') && !pricingText.includes('주문조회에서 신청해요'), '/pricing: 환불 안내 문구')
   check((await page.locator('main a', { hasText: '그로블 환불 안내 보기' }).count()) === 1, '/pricing: 그로블 환불 안내 링크')
