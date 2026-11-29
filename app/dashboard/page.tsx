@@ -7,7 +7,6 @@ import { requireSession } from '@/lib/auth/session'
 import { listMyInvitations } from '@/lib/dashboard'
 import { planBadgeOf } from '@/lib/plan'
 import { getNotifyState } from '@/lib/notify'
-import { adminHubLines } from '@/lib/admin-hub'
 import { GROBLE_ORDER_URL, listHubOrders } from '@/lib/hub-orders'
 import RefundGuide from '@/components/site/RefundGuide'
 import { REFUND_NOTICE } from '@/shared/pricing'
@@ -33,13 +32,6 @@ export default async function DashboardPage() {
     session.anonymous ? null : getNotifyState(session.userId),
     session.anonymous ? [] : listHubOrders(session.userId),
   ])
-
-  const hubLines = session.anonymous
-    ? null
-    : await adminHubLines(
-        session.userId,
-        invitations.filter((i) => i.isOwner),
-      )
 
   const mediaBase = getMediaBaseUrl()
   const items: CardItem[] = invitations.map((inv) => {
@@ -81,7 +73,6 @@ export default async function DashboardPage() {
       isOwner: inv.isOwner,
       paid: Boolean(inv.premiumHub),
       shareGuard: orders.some((o) => o.invitationId === inv.id && o.refundable),
-      hubLine: hubLines?.[inv.id] ?? null,
     }
   })
 

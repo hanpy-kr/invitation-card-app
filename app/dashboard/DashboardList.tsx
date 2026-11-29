@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { copyText } from '@/components/blocks/common/CopyButton'
+import { api } from '@/components/ui/api'
 import { useShareGuard } from '@/components/shared/ShareGuard'
 
 import CardMenu from './CardMenu'
@@ -41,15 +43,61 @@ export type CardItem = {
   paid: boolean
   /** 결제했고 아직 전액 환불 가능(공유 전): 처음 공유할 때 확인 창 */
   shareGuard: boolean
-  /** 관리자에게만 보이는 허브 확인 줄 */
-  hubLine: string | null
 }
 
 type View = 'v' | 'h'
 const KEY = 'dearday.dashView'
 
 export default function DashboardList({ items }: { items: CardItem[] }) {
+  const router = useRouter()
   const [view, setView] = useState<View>('v')
+  // 여러 개 선택해서 지우기
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const ownItems = items.filter((i) => i.isOwner)
+  const pickedItems = items.filter((i) => picked.has(i.id))
+  const paidCount = pickedItems.filter((i) => i.paid).length
+
+  function toggleSelect() {
+    setSelecting((v) => !v)
+    setPicked(new Set())
+    setNotice(null)
+  }
+  function togglePick(id: string) {
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  async function removePicked() {
+    setBusy(true)
+    const failed: CardItem[] = []
+    for (const it of pickedItems) {
+      try {
+        await api(`/api/invitations/${it.id}`, { method: 'DELETE' })
+      } catch {
+        failed.push(it)
+      }
+    }
+    setConfirm(false)
+    setBusy(false)
+    router.refresh()
+    if (failed.length === 0) {
+      setSelecting(false)
+      setPicked(new Set())
+      setNotice(null)
+    } else {
+      setPicked(new Set(failed.map((f) => f.id)))
+      setNotice(
+        `${pickedItems.length - failed.length}개를 지웠고, ${failed.length}개는 지우지 못해 남겨 두었어요: ${failed.map((f) => f.title).join(', ')}`,
+      )
+    }
+  }
 
   // 저장된 보기 방식 적용(서버 렌더는 세로형). 저장소를 못 쓰면 세로형 그대로
   useEffect(() => {
@@ -74,6 +122,11 @@ export default function DashboardList({ items }: { items: CardItem[] }) {
     <>
       <div className={styles.toolbar}>
         <span>초대장 {items.length}개</span>
+        {ownItems.length > 0 ? (
+          <button type="button" className={styles.selectBtn} data-testid="select-mode" onClick={toggleSelect}>
+            {selecting ? '선택 끝내기' : '선택'}
+          </button>
+        ) : null}
         <div className={styles.toggle} role="group" aria-label="보기 방식">
           <button
             type="button"
@@ -101,11 +154,80 @@ export default function DashboardList({ items }: { items: CardItem[] }) {
           </button>
         </div>
       </div>
-      <ul className={view === 'v' ? styles.listV : styles.listH} data-view={view}>
+      {notice ? (
+        <p className={styles.pickNotice} role="status" data-testid="select-notice">
+          {notice}
+        </p>
+      ) : null}
+      <ul
+        className={view === 'v' ? styles.listV : styles.listH}
+        data-view={view}
+        data-selecting={selecting || undefined}
+      >
         {items.map((it) => (
-          <li key={it.id}>{view === 'v' ? <CardV it={it} /> : <CardH it={it} />}</li>
+          <li key={it.id} className={selecting ? styles.pickable : undefined} data-picked={picked.has(it.id) || undefined}>
+            {view === 'v' ? <CardV it={it} /> : <CardH it={it} />}
+            {selecting ? (
+              it.isOwner ? (
+                <button
+                  type="button"
+                  className={styles.pickBtn}
+                  aria-pressed={picked.has(it.id)}
+                  aria-label={`${it.title} 선택`}
+                  onClick={() => togglePick(it.id)}
+                >
+                  <span className={styles.pickMark} aria-hidden="true">
+                    {picked.has(it.id) ? '✓' : ''}
+                  </span>
+                </button>
+              ) : (
+                <span className={styles.pickOff}>함께 편집 중 · 지울 수 없어요</span>
+              )
+            ) : null}
+          </li>
         ))}
       </ul>
+      {selecting ? (
+        <div className={styles.selectBar} role="region" aria-label="선택한 초대장" data-testid="select-bar">
+          <span>{picked.size}개 선택</span>
+          <button
+            type="button"
+            className={styles.selectAll}
+            onClick={() => setPicked(new Set(picked.size === ownItems.length ? [] : ownItems.map((i) => i.id)))}
+          >
+            {picked.size === ownItems.length ? '전체 해제' : '전체 선택'}
+          </button>
+          <button
+            type="button"
+            className={styles.selectDelete}
+            disabled={picked.size === 0 || busy}
+            onClick={() => setConfirm(true)}
+          >
+            삭제
+          </button>
+        </div>
+      ) : null}
+      {confirm ? (
+        <div className={styles.dialogBack} role="presentation">
+          <div className={styles.dialog} role="alertdialog" aria-labelledby="bulk-del-title">
+            <h2 id="bulk-del-title">{picked.size}개 초대장을 지울까요?</h2>
+            <p>응답 · 방명록도 함께 지워져요.</p>
+            {paidCount > 0 ? (
+              <p className={styles.dialogNote}>
+                결제한 초대장 {paidCount}개가 있어요. 삭제해도 환불은 그로블에서 따로 신청해야 해요.
+              </p>
+            ) : null}
+            <div className={styles.dialogActions}>
+              <button type="button" disabled={busy} onClick={() => setConfirm(false)}>
+                취소
+              </button>
+              <button type="button" data-danger disabled={busy} onClick={() => void removePicked()}>
+                {busy ? '지우는 중…' : '삭제'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }
@@ -256,11 +378,6 @@ function CardV({ it }: { it: CardItem }) {
       </div>
       <Menu it={it} />
       {!it.isOwner ? <div className={styles.note}>함께 편집 중인 초대장</div> : null}
-      {it.hubLine ? (
-        <div className={styles.note} data-testid="admin-hub">
-          {it.hubLine}
-        </div>
-      ) : null}
       <nav className={styles.bar3} aria-label="초대장 작업">
         <Link href={`/edit/${it.id}`}>편집</Link>
         <Link href={`/dashboard/${it.id}`}>응답 보기</Link>
@@ -319,11 +436,6 @@ function CardH({ it }: { it: CardItem }) {
         )}
       </Link>
       <Menu it={it} inline />
-      {it.hubLine ? (
-        <div className={styles.note} data-testid="admin-hub">
-          {it.hubLine}
-        </div>
-      ) : null}
     </article>
   )
 }

@@ -809,14 +809,34 @@ $wide: 960px;
   }
 }
 
-.adminHub {
-  margin: 0;
-  padding: 4px 12px;
+.adminBox {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.adminToggle {
+  border: 0;
+  background: none;
+  padding: 4px 8px;
   font-size: 11px;
-  line-height: 1.4;
+  color: var(--muted, #8a8178);
+  text-decoration: underline;
+}
+
+.adminHub {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
   color: var(--muted, #6b6b6b);
   background: rgba(0, 0, 0, 0.04);
   word-break: keep-all;
+
+  p {
+    margin: 0;
+  }
 }
 
 /* 발행 전 미리보기 전용 SAMPLE 표시. 모양은 app/i/[slug]/page.module.scss 의 .sampleMark와 같음 */

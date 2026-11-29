@@ -77,7 +77,8 @@ export default function Preview({
   const hasIntro =
     cover?.type === 'cover' &&
     (cover.config.layout === 'design' || cover.config.layout === 'template') &&
-    (cover.config.intro !== 'none' || cover.config.effect !== 'none')
+    ((cover.config.intro !== 'none' && (cover.config.layout === 'design' || cover.config.template === 'x')) ||
+      cover.config.effect !== 'none')
   return (
     <div
       ref={screenRef}

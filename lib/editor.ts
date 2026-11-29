@@ -19,7 +19,7 @@ import { buildFromLayout, buildTemplate } from '@/shared/templates'
 import type { EventType } from '@/shared/blocks'
 
 import { canEditWhere, getAccess } from './access'
-import { adminHubLines } from './admin-hub'
+import { isAdmin } from './stats'
 import { refundStatus } from './refund'
 import { canCheckout, derivedPremiumSql, hasPaidPremium, planOf } from './plan'
 import { hanpy } from './hanpy'
@@ -57,7 +57,8 @@ export type EditableInvitation = {
   /** 결제 버튼을 보여 줄지(PAYMENTS_LIVE가 켜지고 아직 프리미엄이 아닐 때) · 가격 */
   upsell: { price: number | null; openSale: boolean; event: boolean } | null
   /** 관리자 전용 한 줄(허브에 바로 물어본 값 · 프리미엄 근거). 관리자가 아니면 null */
-  adminHub: string | null
+  /** 관리자 + 소유자: 편집기 맨 아래 [관리자 정보] 토글을 보여 줌 */
+  showAdmin: boolean
   /** 결제한 초대장이면 환불 가능 여부 (지우기 확인창에서 안내) */
   paid: { refundable: boolean } | null
 }
@@ -137,8 +138,8 @@ export async function createInvitation(
         'cover',
         choice === 'photo'
           ? { ...(b.config as object), layout: 'photo', designKey: null }
-          : // 봉투 · 효과는 프리미엄 기능이라 처음엔 꺼 두고, 편집기에서 고르게 한다
-          { ...(b.config as object), layout: 'template', designKey: null, template: choice, intro: 'none', effect: 'none' },
+          : // 떨어지는 효과는 프리미엄 기능이라 처음엔 꺼 두고, 편집기에서 고르게 한다
+          { ...(b.config as object), layout: 'template', designKey: null, template: choice, effect: 'none' },
       )
     }
   }
@@ -226,8 +227,7 @@ export async function getEditableInvitation(
     }
   }
   const plan = planOf(row)
-  const adminHub =
-    row.ownerId === userId ? ((await adminHubLines(userId, [row]))?.[row.id] ?? null) : null
+  const showAdmin = row.ownerId === userId && (await isAdmin(userId))
   const ent = getEntitlements({ plan, anonymous: Boolean(row.owner?.anonymous) })
   return {
     id: row.id,
@@ -257,7 +257,7 @@ export async function getEditableInvitation(
     coverTemplates: ent.coverTemplates,
     canHideMadeWith: ent.canHideMadeWith,
     paid,
-    adminHub,
+    showAdmin,
     upsell:
       !hasPaidPremium(row) && row.ownerId === userId && (await canCheckout(userId))
         ? { price: await priceOfEvent(row.eventType), openSale: isFamilyEvent(row.eventType), event: plan === 'event' }

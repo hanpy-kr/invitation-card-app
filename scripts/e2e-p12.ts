@@ -181,6 +181,13 @@ const userIdOf = (kakao: string) => sql(`select id from users where kakao_id='${
 
 
 const ADMIN_LINE = '[data-testid=admin-hub]'
+/** 편집기 맨 아래 [관리자 정보]를 펼쳐 3줄을 읽는다 */
+async function adminText(page: Page, id: string): Promise<string> {
+  await page.goto(`${BASE}/edit/${id}`)
+  await page.getByRole('button', { name: /관리자 정보/ }).click()
+  await page.getByText(/^환불:/).waitFor({ timeout: 15000 })
+  return page.locator(ADMIN_LINE).innerText()
+}
 const SHOT = process.env.E2E_SHOT_DIR
 const shot = async (page: Page, name: string, focus?: string) => {
   if (!SHOT) return
@@ -248,9 +255,10 @@ async function main() {
   check(notice.includes('결제 후 7일 이내이고 아직 공유하지 않았다면 전액 환불돼요. 링크를 공유하거나 하객이 열어 본 뒤에는 환불이 제한돼요.'), '결제 내역: 새 REFUND_NOTICE')
   check(!notice.includes('발행하면 초대장이 하객에게 공개'), '결제 내역: 옛 문구 없음')
   await shot(page, 'refund-orders-full', '#orders')
-  // 관리자 줄 (대시보드 카드)
-  const adminCard = await page.locator('[data-testid=admin-hub]').first().innerText()
-  check(adminCard.includes('첫 공유 없음') && adminCard.includes('첫 하객 열람 없음') && adminCard.includes('환불 판단 전액 환불 가능'), `관리자 줄(대시보드): 첫 공유 · 첫 하객 열람 · 환불 판단 (${adminCard.slice(-70)})`)
+  // 관리자 정보(편집기 아래 토글): 환불 줄
+  const adminCard = await adminText(page, A.id)
+  check(/환불: 가능\(\d+월 \d+일까지 · 아직 안 보냄\)/.test(adminCard), `관리자 정보: 환불 가능(○월 ○일까지 · 아직 안 보냄) (${adminCard.replace(/\n/g, ' / ')})`)
+  await page.goto(`${BASE}/dashboard`)
   // 주인이 내 초대장 열기 · 공개 화면 열기: 기록 안 남음
   await page.goto(`${BASE}/i/${A.slug}`)
   await page.waitForTimeout(800)
@@ -278,8 +286,9 @@ async function main() {
   r = await refundText('E2E 환불 A 공유')
   check(r.kind === 'limited' && r.text === '공유 후라 환불이 제한돼요', `링크 복사 후 결제 내역: 공유 후라 환불이 제한돼요 (${r.text})`)
   await shot(page, 'refund-orders-limited', '#orders')
-  const adminA = await page.locator('[data-testid=admin-hub]').first().innerText()
-  check(/첫 공유 \d+\/\d+ \d+:\d+/.test(adminA) && adminA.includes('환불 판단 환불 제한'), `관리자 줄: 첫 공유 시각 · 환불 제한 (${adminA.slice(-60)})`)
+  const adminA = await adminText(page, A.id)
+  check(adminA.includes('환불: 제한(이미 공유함)'), `관리자 정보: 환불 제한(이미 공유함) (${adminA.replace(/\n/g, ' / ')})`)
+  await page.goto(`${BASE}/dashboard`)
   // 공유 API 권한: 다른 사용자는 기록 못 함
   const ctx3 = await browser.newContext(mobile)
   const p3 = await newPage(ctx3)
@@ -315,9 +324,8 @@ async function main() {
 
   // ───────── C: 편집기 발행 완료 화면의 공유 버튼 → 확인 창 ─────────
   const C = await paidWedding(page, 'E2E 환불 C 편집기')
-  await page.goto(`${BASE}/edit/${C.id}`)
-  const line = await page.locator(ADMIN_LINE).innerText()
-  check(line.includes('환불 판단 전액 환불 가능') && line.includes('첫 공유 없음'), `관리자 줄(편집기): 환불 판단 (${line.slice(-70)})`)
+  const line = await adminText(page, C.id)
+  check(line.includes('환불: 가능(') && line.includes('아직 안 보냄'), `관리자 정보(편집기): 환불 가능 (${line.replace(/\n/g, ' / ')})`)
   await shot(page, 'refund-admin-line', ADMIN_LINE)
   await page.getByRole('button', { name: /^(발행하기|공유하기)$/ }).click()
   await page.getByRole('dialog', { name: /공유하기|발행하기/ }).getByRole('button', { name: '복사' }).click()

@@ -24,6 +24,7 @@ import {
   IconUp,
 } from './BlockIcons'
 import { BasicsForm, StyleForm } from './MetaForm'
+import AdminInfo from './AdminInfo'
 import PaidWelcome from './PaidWelcome'
 import Preview from './Preview'
 import { lockedPremiumFeatures } from '@/shared/entitlements'
@@ -57,7 +58,8 @@ export type EditorProps = {
   /** 프리미엄 안내 · 결제 버튼 (결제가 열려 있고 아직 프리미엄이 아닐 때만 값이 있음) */
   upsell: { price: number | null; openSale: boolean; event: boolean } | null
   /** 관리자 전용 확인 줄 */
-  adminHub?: string | null
+  /** 관리자(소유자)에게만: 맨 아래 [관리자 정보] 토글 */
+  showAdmin?: boolean
   /** 결제한 초대장이면 환불 가능 여부 */
   paid: { refundable: boolean } | null
   /** 결제 직후(주소 paid=1) + 서버가 실제 프리미엄으로 확인했을 때만 true: 결제 완료 모달 */
@@ -202,11 +204,6 @@ export default function Editor(props: EditorProps) {
             {status === 'published' ? '공유하기' : '발행하기'}
           </button>
         </header>
-        {props.adminHub ? (
-          <p className={styles.adminHub} data-testid="admin-hub">
-            {props.adminHub}
-          </p>
-        ) : null}
         {status === 'published' && locked.length > 0 ? (
           <p className={styles.premiumNotice} data-testid="published-premium-notice" role="status">
             프리미엄 기능({locked.map((f) => f.label).join(' · ')})을 켰어요. 저장은 되지만 하객 화면에는
@@ -366,6 +363,7 @@ export default function Editor(props: EditorProps) {
               ) : null}
             </section>
 
+            {props.showAdmin ? <AdminInfo id={props.id} /> : null}
             {props.isOwner ? (
               <div className={styles.danger}>
                 <button type="button" onClick={askRemove}>

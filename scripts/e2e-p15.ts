@@ -71,23 +71,23 @@ async function main() {
   sql(`update invitations set event_at='2027-12-26T17:30:00+09:00' where id='${id}'`)
   await page.goto(`${BASE}/edit/${id}`)
   await page.getByLabel('신랑 영문 이름').waitFor()
-  check(cfgOf(id, 'cover').intro === 'none' && cfgOf(id, 'cover').effect === 'none', '새 결혼 초대장(1안): 봉투 · 효과는 꺼진 채 시작')
+  check(cfgOf(id, 'cover').effect === 'none', '새 결혼 초대장(1안): 떨어지는 효과는 꺼진 채 시작')
 
-  // ───────── 1. 결혼 템플릿 표지에도 봉투 · 효과 설정 칸 ─────────
-  check((await page.getByTestId('fx-premium-hint').count()) === 1, '1안 표지: 봉투 · 효과 칸에 "프리미엄 기능" 안내')
-  const fxGroup = page.getByRole('group', { name: '여는 방식' })
-  check(await fxGroup.isVisible(), '1안 표지: "여는 방식" 칸이 보임')
-  await fxGroup.scrollIntoViewIfNeeded()
+  // ───────── 1. 결혼 템플릿 표지에도 떨어지는 효과 설정 칸 (봉투는 다음 작업이라 없음) ─────────
+  check((await page.getByTestId('fx-premium-hint').count()) === 1, '1안 표지: 효과 칸에 "프리미엄 기능" 안내')
+  const fxSelect = page.getByLabel('떨어지는 효과')
+  check(await fxSelect.isVisible(), '1안 표지: "떨어지는 효과" 칸이 보임')
+  check((await page.getByRole('group', { name: '여는 방식' }).count()) === 0, '1안 표지: 봉투(여는 방식) 칸은 없음')
+  await fxSelect.scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollBy(0, -140))
   await shot(page, 'editor-template-cover-fx')
-  await fxGroup.getByRole('button', { name: '도장 봉투' }).click()
-  await page.getByLabel('떨어지는 효과').selectOption('petal')
+  await fxSelect.selectOption('petal')
   await saved(page)
-  for (let i = 0; i < 20 && cfgOf(id, 'cover').intro !== 'seal'; i++) await page.waitForTimeout(500)
-  check(cfgOf(id, 'cover').intro === 'seal' && cfgOf(id, 'cover').effect === 'petal', '봉투 · 효과 설정이 저장됨')
+  for (let i = 0; i < 20 && cfgOf(id, 'cover').effect !== 'petal'; i++) await page.waitForTimeout(500)
+  check(cfgOf(id, 'cover').effect === 'petal', '효과 설정이 저장됨')
   // 2안으로 바꿔도 칸이 그대로 보임
   await page.getByRole('button', { name: /^2안 표지/ }).click()
-  check(await page.getByRole('group', { name: '여는 방식' }).isVisible(), '2안 표지에도 "여는 방식" 칸')
+  check(await page.getByLabel('떨어지는 효과').isVisible(), '2안 표지에도 "떨어지는 효과" 칸')
   await page.getByRole('button', { name: /^1안 표지/ }).click()
 
   // ───────── 2. 사진 60장까지 올려 보기 ─────────
@@ -111,10 +111,10 @@ async function main() {
   const banner = page.getByTestId('preview-premium')
   await banner.waitFor()
   const bt = await banner.innerText()
-  check(['1안 표지', '봉투 열기', '떨어지는 효과', '사진 12장', '하단 문구 숨기기'].every((w) => bt.includes(w)), `미리보기 안내에 켜 둔 프리미엄 기능 5개 (${bt.replace(/\n/g, ' | ')})`)
+  check(['1안 표지', '떨어지는 효과', '사진 12장', '하단 문구 숨기기'].every((w) => bt.includes(w)) && !bt.includes('봉투'), `미리보기 안내에 켜 둔 프리미엄 기능 4개 (${bt.replace(/\n/g, ' | ')})`)
   check((await page.locator('[class*=sampleMark]').count()) >= 1, '미리보기: SAMPLE 표시')
   check((await page.locator('[aria-label="미리보기"] [data-cover-template="a"]').count()) === 1, '미리보기: 1안 표지를 그대로 보여 줌')
-  check((await page.locator('[aria-label="미리보기"] [data-intro]').count()) === 1, '미리보기: 봉투가 보임')
+  check((await page.locator('[aria-label="미리보기"] [data-intro]').count()) === 0, '미리보기: 결혼 템플릿 표지에는 봉투가 없음')
   check((await page.getByTestId('preview-made-with').count()) === 0, '미리보기: 하단 문구 숨기기 반영')
   await shot(page, 'editor-preview-premium')
 
@@ -125,7 +125,7 @@ async function main() {
   const check1 = dlg.getByTestId('premium-check')
   await check1.waitFor()
   const items = await check1.locator('li').allInnerTexts()
-  check(items.length === 5, `발행 전 점검: 켜 둔 프리미엄 기능 5개 (${items.join(' / ')})`)
+  check(items.length === 4, `발행 전 점검: 켜 둔 프리미엄 기능 4개 (${items.join(' / ')})`)
   check((await dlg.getByRole('link', { name: /프리미엄 결제하기 · 9,900원/ }).count()) === 1, '발행 전 점검: [프리미엄 결제하기 · 9,900원(허브 가격)]')
   check(await dlg.getByRole('button', { name: '프리미엄 기능 끄고 발행' }).isVisible(), '발행 전 점검: [프리미엄 기능 끄고 발행]')
   check((await dlg.getByRole('button', { name: '발행하기', exact: true }).count()) === 0, '발행 전 점검: 그냥 발행 버튼은 없음')
@@ -141,13 +141,12 @@ async function main() {
   const cover = cfgOf(id, 'cover')
   const gal = cfgOf(id, 'gallery')
   const hide = JSON.parse(sql(`select share from invitations where id='${id}'`)).hideMadeWith
-  check(cover.template === 'a' && cover.intro === 'seal' && cover.effect === 'petal' && gal.images.length === 12 && hide === true, '설정값은 지우지 않고 그대로 저장돼 있음')
+  check(cover.template === 'a' && cover.effect === 'petal' && gal.images.length === 12 && hide === true, '설정값은 지우지 않고 그대로 저장돼 있음')
 
   const g = await browser.newContext(mobile)
   const gp = await newPage(g)
   await gp.goto(`${BASE}/i/${slugOf(id)}`, { waitUntil: 'networkidle' })
   check((await gp.locator('[data-cover-template="b"]').count()) === 1 && (await gp.locator('[data-cover-template="a"]').count()) === 0, '하객 화면: 2안 표지로 대체')
-  check((await gp.locator('[data-intro]').count()) === 0, '하객 화면: 봉투 없음')
   const photos = async (p: Page) => {
     const more = p.getByRole('button', { name: /더보기/ })
     if (await more.count()) await more.first().click()
@@ -166,7 +165,7 @@ async function main() {
   // ───────── 결제(허브 이용권)하면 설정 그대로 켜짐 ─────────
   sql(`update invitations set premium_hub=true, premium_checked_at=now() where id='${id}'`)
   await gp.reload({ waitUntil: 'networkidle' })
-  check((await gp.locator('[data-cover-template="a"]').count()) === 1 && (await gp.locator('[data-intro]').count()) === 1, '결제 뒤: 1안 · 봉투가 그대로 켜짐')
+  check((await gp.locator('[data-cover-template="a"]').count()) === 1, '결제 뒤: 1안이 그대로 켜짐')
   const paidPhotos = await photos(gp)
   check(paidPhotos === free + 2, `결제 뒤: 사진 12장 모두 보임 (${free} → ${paidPhotos})`)
   check((await gp.getByText('DEARDAY', { exact: true }).count()) === 0, '결제 뒤: 하단 문구 숨김 적용')
@@ -182,7 +181,7 @@ async function main() {
   const d2 = page.getByRole('dialog')
   await d2.getByRole('heading').first().waitFor()
   await d2.getByRole('button', { name: '발행하기', exact: true }).waitFor()
-  check(cfgOf(id2, 'cover').intro === 'none' && cfgOf(id2, 'cover').effect === 'none', '새 결혼 초대장: 봉투 · 효과는 꺼진 채 시작')
+  check(cfgOf(id2, 'cover').effect === 'none', '새 결혼 초대장: 떨어지는 효과는 꺼진 채 시작')
   check((await d2.getByTestId('premium-check').count()) === 0, '무료 기능만 쓰면 점검 없이 [발행하기]')
 
   check(errors.length === 0, `페이지 오류 없음 ${errors.join(' | ')}`)

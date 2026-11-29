@@ -71,15 +71,19 @@ export default function CoverForm({
         ))}
       </div>
     )
+  // 결혼 템플릿 표지(1 · 2 · 3안)는 떨어지는 효과만 먼저 열어 둠 (새 봉투는 다음 작업)
+  const showEnvelope = !(config.layout === 'template' && config.template !== 'x')
   const fxControls = (
     <>
     {!env.introEffects ? (
       <p className={styles.hint} data-testid="fx-premium-hint">
         <em className={editorStyles.premiumTag} style={{ marginLeft: 0, marginRight: 6 }}>프리미엄 기능</em>
-        봉투 열기 · 떨어지는 효과는 미리보기에서 누구나 써 볼 수 있어요. 발행할 때 결제하거나
+        {showEnvelope ? '봉투 열기 · 떨어지는 효과는' : '떨어지는 효과는'} 미리보기에서 누구나 써 볼 수 있어요. 발행할 때 결제하거나
         끄고 발행할 수 있어요.
       </p>
     ) : null}
+    {showEnvelope ? (
+      <>
     <Segmented
       label="여는 방식"
       value={config.intro}
@@ -101,6 +105,8 @@ export default function CoverForm({
     ) : null}
     {config.intro !== 'none' ? (
       <p className={styles.hint}>비워 두면 제목에서 처음 나오는 글자를 써요.</p>
+    ) : null}
+      </>
     ) : null}
     <Select
       label="떨어지는 효과"

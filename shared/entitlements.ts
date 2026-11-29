@@ -159,8 +159,10 @@ export function lockedPremiumFeatures(
     | undefined
   if (cover?.layout === 'template' && cover.template && coverTemplateLocked(cover.template, ent))
     out.push({ key: 'cover', label: `${cover.template === 'a' ? '1안' : cover.template === 'c' ? '3안' : cover.template} 표지` })
+  // 봉투: 디자인 표지 · 크리스마스 표지만(결혼 1 · 2 · 3안은 효과만). 효과: 템플릿 · 디자인 표지
+  const envelopeCover = cover?.layout === 'design' || (cover?.layout === 'template' && cover.template === 'x')
   if ((cover?.layout === 'template' || cover?.layout === 'design') && !ent.introEffects) {
-    if (cover.intro && cover.intro !== 'none')
+    if (envelopeCover && cover.intro && cover.intro !== 'none')
       out.push({ key: 'envelope', label: `봉투 열기(${INTRO_NAMES[cover.intro] ?? cover.intro})` })
     if (cover.effect && cover.effect !== 'none')
       out.push({ key: 'effect', label: `떨어지는 효과(${EFFECT_NAMES[cover.effect] ?? cover.effect})` })

@@ -6,7 +6,6 @@ import type { EventType } from '@/shared/blocks'
 import { planDecision, resolvePlan, type Plan } from '@/shared/entitlements'
 import { isFamilyEvent, PAYMENTS_LIVE_AT, PREMIUM_DERIVED_EVENTS, PREMIUM_PARENT_EVENTS } from '@/shared/pricing'
 
-import { schema } from './db/client'
 import { isAdmin } from './stats'
 
 /**
@@ -79,7 +78,7 @@ const list = (xs: readonly string[]) =>
  * 원본 행은 서브쿼리로 읽어 추가 쿼리가 들지 않는다.
  */
 export function derivedPremiumSql() {
-  return sql<boolean>`(${schema.invitations.eventType}::text in (${list(PREMIUM_DERIVED_EVENTS)}) and exists (select 1 from invitations src where src.id = ${schema.invitations.derivedFromId} and (src.premium_hub or src.premium_order_id is not null) and src.event_type::text in (${list(PREMIUM_PARENT_EVENTS)})))`
+  return sql<boolean>`(${sql.raw('"invitations"."event_type"')}::text in (${list(PREMIUM_DERIVED_EVENTS)}) and exists (select 1 from invitations src where src.id = ${sql.raw('"invitations"."derived_from_id"')} and (src.premium_hub or src.premium_order_id is not null) and src.event_type::text in (${list(PREMIUM_PARENT_EVENTS)})))`
 }
 
 export function planOf(row: {

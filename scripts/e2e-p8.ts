@@ -197,6 +197,12 @@ const userIdOf = (kakao: string) => sql(`select id from users where kakao_id='${
 const premiumHub = (id: string) => sql(`select premium_hub from invitations where id='${id}'`) === 't'
 
 const ADMIN_LINE = '[data-testid=admin-hub]'
+/** 편집기 맨 아래 [관리자 정보]를 펼쳐(펼칠 때만 허브에 바로 물어봄) 3줄을 읽는다 */
+async function adminText(page: Page): Promise<string> {
+  await page.getByRole('button', { name: /관리자 정보/ }).click()
+  await page.getByText(/^환불:/).waitFor({ timeout: 15000 })
+  return page.locator(ADMIN_LINE).innerText()
+}
 
 /** E2E_SWITCH_OFF=1: 앱을 PAYMENTS_LIVE 없이 띄워 두고 실행. 스위치가 꺼져도 플랜 판단은 그대로인지 확인 */
 async function switchOffMode() {
@@ -207,12 +213,12 @@ async function switchOffMode() {
   await page.goto(`${BASE}/api/auth/kakao/login?dev=1&next=/new`)
   const id = await create(page, /결혼식/, 'E2E 스위치 꺼짐')
   await page.goto(`${BASE}/edit/${id}`)
-  const line = await page.locator(ADMIN_LINE).innerText()
-  check(line.includes('프리미엄 근거: 무료'), `스위치 꺼짐: PAYMENTS_LIVE_AT 이후 생성분은 여전히 무료 (${line})`)
+  const line = await adminText(page)
+  check(line.includes('프리미엄인 이유: 결제 전(무료)'), `스위치 꺼짐: PAYMENTS_LIVE_AT 이후 생성분은 여전히 무료 (${line})`)
   const premium = await create(page, /결혼식/, 'E2E 스위치 꺼짐 오픈 전')
   sql(`update invitations set created_at = '2026-10-01T00:00:00+09:00' where id='${premium}'`)
   await page.goto(`${BASE}/edit/${premium}`)
-  check((await page.locator(ADMIN_LINE).innerText()).includes('프리미엄 근거: 오픈 전 생성'), '스위치 꺼짐: 오픈 전 생성분은 그대로 premium')
+  check((await adminText(page)).includes('프리미엄인 이유: 결제 오픈 전에 만듦'), '스위치 꺼짐: 오픈 전 생성분은 그대로 premium')
   // 관리자는 미리 보기로 결제 화면을 쓸 수 있으니, 일반 사용자 화면에서 결제 안내가 숨는지 본다
   const ctx2 = await browser.newContext(mobile)
   const p2 = await newPage(ctx2)
@@ -417,29 +423,29 @@ async function main() {
   // ───────── 관리자 확인 줄 · 관리자 화면 · 부모 환불 → 파생 · 이벤트 안내 ─────────
   const adminLine = async (id: string) => {
     await page.goto(`${BASE}/edit/${id}`)
-    return page.locator(ADMIN_LINE).innerText()
+    return adminText(page)
   }
   const pa = await create(page, /결혼식/, 'E2E 허브 관리자줄')
   let l = await adminLine(pa)
-  check(/허브 이용권: 없음 · 확인 시각 \d\d:\d\d · 주문 없음 · 프리미엄 근거: 무료/.test(l), `관리자 줄: 결제 전 → 없음 · 무료 (${l})`)
+  check(l.includes('결제: 없음') && l.includes('프리미엄인 이유: 결제 전(무료)') && l.includes('환불: 해당 없음'), `관리자 정보: 결제 전 → 없음 · 무료 (${l})`)
   const pc = await checkout(page, pa)
   check(pc.status === 200, '관리자 줄용 결제 시작')
   const opa = [...orders.values()].find((o) => o.subject?.id === pa)!
   markPaid(opa)
   l = await adminLine(pa) // 알림이 오기 전이라도 화면을 여는 순간 허브에 바로 다시 물어 본다(캐시 아님)
-  check(l.includes('허브 이용권: 있음') && l.includes('주문 상태: 결제 완료') && l.includes('프리미엄 근거: 허브 결제'), `관리자 줄: 결제 → 있음 · 허브 결제 (${l})`)
+  check(l.includes('결제: 결제함(결제 완료)') && l.includes('프리미엄인 이유: 직접 결제') && l.includes('환불: 가능('), `관리자 정보: 결제 → 직접 결제 · 환불 가능 (${l})`)
   // 파생: 부모(결혼) 결제 → 파생 청첩장 모임 premium → 부모 환불 알림 → 파생도 premium 아님
   await notify(opa, 'payment.paid')
   const pk = await create(page, /결혼식/, 'E2E 허브 파생 자식')
   sql(`update invitations set event_type='prewedding', derived_from_id='${pa}' where id='${pk}'`)
   l = await adminLine(pk)
-  check(l.includes('프리미엄 근거: 부모 상속'), `부모 결제 → 파생 청첩장 모임 premium (${l})`)
+  check(l.includes('프리미엄인 이유: 원래 초대장에서 이어받음'), `부모 결제 → 파생 청첩장 모임 premium (${l})`)
   markRefunded(opa)
   check((await notify(opa, 'payment.refunded')) === 200, '부모 환불 알림 → 200')
   l = await adminLine(pa)
-  check(l.includes('허브 이용권: 없음'), `관리자 줄: 환불 → 없음 (${l})`)
+  check(l.includes('결제: 환불됨') && l.includes('프리미엄인 이유: 결제 전(무료)'), `관리자 정보: 환불 → 환불됨 (${l})`)
   l = await adminLine(pk)
-  check(!l.includes('부모 상속') && !l.includes('허브 결제'), `부모 환불 → 파생은 더 이상 부모 상속 premium이 아님(지금은 모임 이벤트 등급) (${l})`)
+  check(!l.includes('이어받음') && !l.includes('직접 결제'), `부모 환불 → 파생은 더 이상 부모 상속 premium이 아님(지금은 모임 이벤트 등급) (${l})`)
   await openPublish(pk)
   check((await page.getByRole('dialog').getByRole('link', { name: '프리미엄 결제하기' }).count()) === 1, '부모 환불 뒤 파생 화면에 결제 안내가 다시 보임')
   await page.keyboard.press('Escape')
@@ -447,9 +453,9 @@ async function main() {
   // 오픈 전 생성 · 모임 이벤트 근거와 3,900원 안내 문구
   const old = await create(page, /결혼식/, 'E2E 허브 오픈전')
   sql(`update invitations set created_at = '2026-10-01T00:00:00+09:00' where id='${old}'`)
-  check((await adminLine(old)).includes('프리미엄 근거: 오픈 전 생성'), '관리자 줄: 오픈 전 생성')
+  check((await adminLine(old)).includes('프리미엄인 이유: 결제 오픈 전에 만듦'), '관리자 정보: 오픈 전 생성')
   const ye = await create(page, /송년회/, 'E2E 허브 이벤트')
-  check((await adminLine(ye)).includes('프리미엄 근거: 모임 이벤트'), '관리자 줄: 모임 이벤트')
+  check((await adminLine(ye)).includes('프리미엄인 이유: 모임 무료 이벤트'), '관리자 정보: 모임 이벤트')
   await openPublish(ye)
   const dlg = await page.getByRole('dialog').innerText()
   check(dlg.includes('하단 문구 숨기기는 프리미엄에서만 돼요 · 3,900원'), '모임 이벤트: "하단 문구 숨기기는 프리미엄에서만 돼요 · 3,900원"')
@@ -457,18 +463,18 @@ async function main() {
   await page.keyboard.press('Escape')
   hub.down = true
   l = await adminLine(pa)
-  check(/허브 이용권: 확인 못 함\(503 HUB_DOWN\)/.test(l) && !l.includes('tok_e2e'), `관리자 줄: 허브 불통이면 status · code만 (${l})`)
+  check(/결제: 확인 못 함\(503 HUB_DOWN\)/.test(l) && !l.includes('tok_e2e'), `관리자 정보: 허브 불통이면 status · code만 (${l})`)
   hub.down = false
 
   // 대시보드 줄 · 관리자가 아니면 안 보임
   await page.goto(`${BASE}/dashboard`)
-  check((await page.locator(ADMIN_LINE).count()) >= 3, '대시보드: 관리자에게 초대장별 줄')
+  check((await page.locator(ADMIN_LINE).count()) === 0 && !(await page.content()).includes('허브 이용권'), '대시보드: 관리자 줄 없음(카드에는 손님과 같은 배지만)')
   const ctxN = await browser.newContext(mobile)
   const pn = await newPage(ctxN)
   await pn.goto(`${BASE}/api/auth/kakao/login?dev=1&as=2&next=/new`)
   const nid = await create(pn, /결혼식/, 'E2E 일반 사용자')
   await pn.goto(`${BASE}/edit/${nid}`)
-  check((await pn.locator(ADMIN_LINE).count()) === 0 && !(await pn.content()).includes('허브 이용권'), '일반 사용자 편집기: 관리자 줄 없음')
+  check((await pn.getByRole('button', { name: /관리자 정보/ }).count()) === 0 && !(await pn.content()).includes('허브 이용권'), '일반 사용자 편집기: 관리자 정보 없음')
   await pn.goto(`${BASE}/dashboard`)
   check((await pn.locator(ADMIN_LINE).count()) === 0, '일반 사용자 대시보드: 관리자 줄 없음')
   check((await pn.goto(`${BASE}/admin/stats`))!.status() === 404, '일반 사용자: /admin/stats 404')
@@ -533,11 +539,9 @@ async function main() {
   await page.goto(`${BASE}/dashboard`)
   const dash2 = await page.locator('#orders').innerText()
   check(dash2.includes('일부 환불') && dash2.includes('환불 3,000원'), `대시보드: "일부 환불" + 환불액 (${dash2.replace(/\n/g, ' ').slice(0, 160)})`)
-  const dashAdmin = await page.locator('[data-testid=admin-hub]').allInnerTexts()
-  check(dashAdmin.some((t) => t.includes('주문 상태: 일부 환불(3,000원)') && t.includes('허브 이용권: 있음')), '관리자 확인 줄(대시보드): 주문 상태 일부 환불 + 이용권 있음')
   await page.goto(`${BASE}/edit/${partId}`)
-  const editAdmin = await page.locator(ADMIN_LINE).innerText()
-  check(editAdmin.includes('주문 상태: 일부 환불') && editAdmin.includes('허브 이용권: 있음'), `관리자 확인 줄(편집기): ${editAdmin}`)
+  const editAdmin = await adminText(page)
+  check(editAdmin.includes('결제함(일부 환불 3,000원)') && editAdmin.includes('프리미엄인 이유: 직접 결제'), `관리자 정보(편집기): ${editAdmin}`)
   await page.goto(`${BASE}/`)
   await page.evaluate((id) => sessionStorage.setItem('hanpy:lastOrderId', id), op.orderId)
   await page.goto(`${BASE}/pay/return`)
