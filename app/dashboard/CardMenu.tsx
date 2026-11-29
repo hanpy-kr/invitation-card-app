@@ -61,8 +61,8 @@ export default function CardMenu({
   async function remove() {
     setOpen(false)
     const msg =
-      '정말 삭제할까요? 응답 · 방명록도 함께 지워져요.' +
-      (paid ? `\n\n결제한 초대장이에요. 삭제해도 환불은 따로 신청해야 해요.\n${REFUND_NOTICE}\n${GROBLE_REFUND_GUIDE}` : '')
+      '정말 삭제할까요? 응답 · 방명록도 함께 지워지고, 지우면 되돌릴 수 없어요.' +
+      (paid ? `\n\n결제한 초대장이에요. 지우면 프리미엄도 함께 사라지고 되돌릴 수 없어요. 환불은 따로 신청해야 해요.\n${REFUND_NOTICE}\n${GROBLE_REFUND_GUIDE}` : '')
     if (!window.confirm(msg)) return
     setBusy(true)
     try {

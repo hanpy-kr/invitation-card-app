@@ -211,10 +211,10 @@ export default function DashboardList({ items }: { items: CardItem[] }) {
         <div className={styles.dialogBack} role="presentation">
           <div className={styles.dialog} role="alertdialog" aria-labelledby="bulk-del-title">
             <h2 id="bulk-del-title">{picked.size}개 초대장을 지울까요?</h2>
-            <p>응답 · 방명록도 함께 지워져요.</p>
+            <p>응답 · 방명록도 함께 지워지고, 지우면 되돌릴 수 없어요.</p>
             {paidCount > 0 ? (
               <p className={styles.dialogNote}>
-                결제한 초대장 {paidCount}개가 있어요. 삭제해도 환불은 그로블에서 따로 신청해야 해요.
+                결제한 초대장 {paidCount}개가 있어요. 지우면 프리미엄도 함께 사라지고 되돌릴 수 없어요. 환불은 그로블에서 따로 신청해야 해요.
               </p>
             ) : null}
             <div className={styles.dialogActions}>

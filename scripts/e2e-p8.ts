@@ -595,7 +595,7 @@ async function main() {
   await paidCard.locator('[aria-label="더 보기"]').click()
   await paidCard.getByRole('menuitem', { name: '삭제' }).click()
   await page.waitForTimeout(500)
-  check(seen[0]?.includes('정말 삭제할까요? 응답 · 방명록도 함께 지워져요') && seen[0].includes('결제한 초대장이에요. 삭제해도 환불은 따로 신청해야 해요') && seen[0].includes('환불은 그로블에서 신청해 주세요. 회원은 로그인 후 구매내역') && seen[0].includes('결제 후 7일 이내이고 아직 공유하지 않았다면 전액 환불돼요'), `삭제 확인(결제한 초대장): 환불 안내 한 줄 (${JSON.stringify(seen[0])})`)
+  check(seen[0]?.includes('정말 삭제할까요? 응답 · 방명록도 함께 지워지고, 지우면 되돌릴 수 없어요') && seen[0].includes('결제한 초대장이에요. 지우면 프리미엄도 함께 사라지고 되돌릴 수 없어요. 환불은 따로 신청해야 해요') && seen[0].includes('환불은 그로블에서 신청해 주세요. 회원은 로그인 후 구매내역') && seen[0].includes('결제 후 7일 이내이고 아직 공유하지 않았다면 전액 환불돼요'), `삭제 확인(결제한 초대장): 환불 안내 한 줄 (${JSON.stringify(seen[0])})`)
   check(sql(`select count(*) from invitations where id='${paidInv}'`) === '1', '취소하면 지워지지 않음')
   const freeCard = cardOf('E2E 배지 무료')
   await freeCard.locator('[aria-label="더 보기"]').click()

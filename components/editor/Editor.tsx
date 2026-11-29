@@ -375,7 +375,7 @@ export default function Editor(props: EditorProps) {
               <div className={styles.dialogBack} role="presentation">
                 <div className={styles.dialog} role="alertdialog" aria-labelledby="del-title">
                   <h2 id="del-title">결제한 초대장을 지울까요?</h2>
-                  <p>받은 응답과 사진도 함께 지워지고 되돌릴 수 없어요.</p>
+                  <p>받은 응답과 사진도 함께 지워지고, 프리미엄도 함께 사라져 되돌릴 수 없어요.</p>
                   {props.paid.refundable ? (
                     <p className={styles.refundHint}>
                       결제 후 7일 안이고 아직 공유 전이면 먼저 환불할 수 있어요.{' '}
