@@ -103,6 +103,24 @@ $deboss:
   border-radius: 14px 14px 0 0;
 }
 
+// 결혼 템플릿 표지 미리보기: 가로는 칸에 맞추고 세로는 위쪽만 보이게 잘림
+.tplClip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+// 표지 한 장(390×844)을 잘라 내지 않고 카드 높이에 맞춰 통째로 보여 줌
+.tplFace {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 390 / 844;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(110, 85, 55, 0.16);
+}
+
 .hero {
   position: relative;
   height: 190px;

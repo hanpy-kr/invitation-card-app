@@ -13,6 +13,9 @@
   text-shadow: var(--deboss, none);
   min-height: 100vh;
   overflow-x: hidden;
+  // 한국어는 단어 단위로 줄바꿈(긴 영문 · 주소는 칸을 넘으면 꺾음). 블록마다 따로 넣지 않음
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .footer {

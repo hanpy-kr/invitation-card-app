@@ -4,8 +4,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import CoverTemplate from '@/components/blocks/CoverTemplate'
 import { copyText } from '@/components/blocks/common/CopyButton'
 import { api } from '@/components/ui/api'
+import type { CoverTemplateKey } from '@/shared/blocks'
+import type { CoverTemplateText } from '@/shared/cover-templates'
 import { useShareGuard } from '@/components/shared/ShareGuard'
 
 import CardMenu from './CardMenu'
@@ -30,6 +33,8 @@ export type CardItem = {
   year: string | null
   /** 표지 사진 주소(사진 표지일 때만) */
   cover: string | null
+  /** 결혼 템플릿 표지(사진이 없을 때 카드에 줄여서 보임) */
+  tpl: { template: CoverTemplateKey; text: CoverTemplateText } | null
   /** D-403 (발행됨 + 행사 전일 때만) */
   dday: string | null
   plan: 'paid' | 'perk' | 'refunded' | null
@@ -237,6 +242,18 @@ function planText(p: CardItem['plan']) {
 }
 
 /** 표지 사진이 없을 때: 큰 음각 날짜 숫자 */
+/** 결혼 템플릿 표지를 카드 크기에 맞춰 줄여 보임 (위쪽 날짜 · 이름이 보이게 아래는 잘림) */
+function TplFace({ it }: { it: CardItem }) {
+  if (!it.tpl) return null
+  return (
+    <div className={styles.tplClip} aria-hidden="true">
+      <div className={styles.tplFace}>
+        <CoverTemplate template={it.tpl.template} text={it.tpl.text} thumb />
+      </div>
+    </div>
+  )
+}
+
 function DateTile({ it, small }: { it: CardItem; small?: boolean }) {
   return (
     <div className={small ? styles.tileSmall : styles.tileBig} aria-hidden="true">
@@ -313,6 +330,8 @@ function CardV({ it }: { it: CardItem }) {
         <div className={styles.hero}>
           {it.cover ? (
             <img src={it.cover} alt="" loading="lazy" decoding="async" />
+          ) : it.tpl ? (
+            <TplFace it={it} />
           ) : (
             <DateTile it={it} />
           )}
@@ -395,6 +414,8 @@ function CardH({ it }: { it: CardItem }) {
         <div className={styles.thumb}>
           {it.cover ? (
             <img src={it.cover} alt="" loading="lazy" decoding="async" />
+          ) : it.tpl ? (
+            <TplFace it={it} />
           ) : (
             <DateTile it={it} small />
           )}

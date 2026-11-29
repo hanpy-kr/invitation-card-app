@@ -17,6 +17,17 @@ import { tallyVotes } from './vote'
 const { invitations: inv, rsvps, guestbookEntries: gb, invitationSeen: seen } = schema
 
 /** 소유자 또는 편집자 확인용 서브쿼리 */
+/** 대시보드 카드 표지 미리보기에 쓰는 표지 블록 값 */
+export type CardCover = {
+  layout: string | null
+  template: string | null
+  title: string | null
+  groomEn: string | null
+  brideEn: string | null
+  venueEn: string | null
+  addressEn: string | null
+}
+
 const ownedInvitationIds = editableInvitationIds
 
 /**
@@ -41,6 +52,9 @@ export async function listMyInvitations(userId: string) {
       declined: sql<number>`count(${rsvps.id}) filter (where not ${rsvps.attending})::int`,
       // 표지 사진(카드 썸네일). 사진 표지가 아니면 null
       coverKey: schema.media.storageKey,
+      // 결혼 템플릿 표지 미리보기용 값(표지 블록 1개의 일부 글자만). 별도 쿼리 없이 같은 select에서 읽음.
+      // 테이블 이름을 직접 적은 이유: 상관 서브쿼리 안에서 컬럼 이름이 안쪽 테이블로 읽히지 않게
+      coverCfg: sql<CardCover | null>`(select jsonb_build_object('layout', b.config->>'layout', 'template', b.config->>'template', 'title', b.config->>'title', 'groomEn', b.config->>'groomEn', 'brideEn', b.config->>'brideEn', 'venueEn', b.config->>'venueEn', 'addressEn', b.config->>'addressEn') from blocks b where b.invitation_id = ${sql.raw('"invitations"."id"')} and b.type = 'cover' order by b.position limit 1)`,
       // 응답 화면을 마지막으로 본 뒤 들어온 응답 (본 적 없으면 전부)
       newResponses: sql<number>`count(${rsvps.id}) filter (where ${rsvps.createdAt} > coalesce(${seen.seenAt}, 'epoch'))::int`,
       isOwner: sql<boolean>`${inv.ownerId} = ${userId}`,

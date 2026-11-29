@@ -146,7 +146,8 @@ async function main() {
   await g2.getByRole('button', { name: '남기기', exact: true }).click()
   await g2.getByText('최저가 판매').waitFor()
 
-  await g2.getByRole('button', { name: '광고봇님 글 지우기' }).click()
+  await g2.getByRole('button', { name: '광고봇님 글 더보기' }).click()
+  await g2.getByRole('menuitem', { name: '지우기' }).click()
   await g2.getByLabel('비밀번호').fill('0000')
   await g2.getByRole('button', { name: '지우기', exact: true }).click()
   check(

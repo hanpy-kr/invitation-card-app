@@ -120,7 +120,15 @@ export function firstVenue(blocks: { type: string; visible: boolean; config: unk
   const b = blocks.find((x) => x.type === 'location' && x.visible)
   if (!b) return ''
   const c = b.config as { placeName?: string; detail?: string }
-  return [c.placeName, c.detail].filter(Boolean).join(' ')
+  const name = (c.placeName ?? '').trim()
+  const detail = (c.detail ?? '').trim()
+  // 이미 장소명에 '3층 루체홀'이 들어 있으면(또는 반대) 한쪽만 — 같은 말이 두 번 보이지 않게
+  const squash = (t: string) => t.replace(/\s+/g, '').toLowerCase()
+  if (name && detail) {
+    if (squash(name).includes(squash(detail))) return name
+    if (squash(detail).includes(squash(name))) return detail
+  }
+  return [name, detail].filter(Boolean).join(' · ')
 }
 
 export function firstPlace(blocks: { type: string; visible: boolean; config: unknown }[]): string {

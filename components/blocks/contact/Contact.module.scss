@@ -21,8 +21,13 @@
 
     small {
       display: inline-block;
-      width: var(--rel-w, auto);
+      // 관계는 한 줄로(‘신랑 아버지’도 안 쪼개짐). 폭은 '최소'로만 맞춰 이름 줄을 가지런히
+      min-width: var(--rel-w, 0);
+      white-space: nowrap;
       margin-right: var(--rel-mr, 10px);
+      // 긴 관계('신랑 아버지')도 이름과 붙지 않게 안쪽 여백 8px(폭 최소값에 포함)
+      box-sizing: border-box;
+      padding-right: 8px;
       font-size: var(--rel-size, 13px);
       font-weight: normal;
       color: var(--sub-2, var(--muted));

@@ -4,7 +4,7 @@ import Logo from '@/components/site/Logo'
 import Link from 'next/link'
 
 import { requireSession } from '@/lib/auth/session'
-import { listMyInvitations } from '@/lib/dashboard'
+import { listMyInvitations, type CardCover } from '@/lib/dashboard'
 import { planBadgeOf } from '@/lib/plan'
 import { getNotifyState } from '@/lib/notify'
 import { GROBLE_ORDER_URL, listHubOrders } from '@/lib/hub-orders'
@@ -12,6 +12,7 @@ import RefundGuide from '@/components/site/RefundGuide'
 import { REFUND_NOTICE } from '@/shared/pricing'
 import { EVENT_TYPE_LABELS } from '@/shared/blocks'
 import { daysUntilKst, formatEnParts, formatLongDate, formatTime } from '@/shared/date'
+import { coverTemplateText } from '@/shared/cover-templates'
 import { mediaSrc } from '@/shared/media'
 import { getMediaBaseUrl } from '@/lib/media'
 import { formatWon } from '@/shared/pricing'
@@ -24,6 +25,25 @@ import WithdrawButton from './WithdrawButton'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: '내 초대장 — dearday', robots: { index: false } }
+
+/** 사진이 없는 결혼 템플릿 표지면 카드에 줄여 보일 표지 글자 (없으면 null) */
+function coverPreview(coverKey: string | null, c: CardCover | null, eventAt: Date | string | null): CardItem['tpl'] {
+  if (coverKey || !c || c.layout !== 'template') return null
+  if (c.template !== 'a' && c.template !== 'b' && c.template !== 'c') return null
+  return {
+    template: c.template,
+    text: coverTemplateText(
+      {
+        groomEn: c.groomEn ?? '',
+        brideEn: c.brideEn ?? '',
+        venueEn: c.venueEn ?? '',
+        addressEn: c.addressEn ?? '',
+        title: c.title ?? '',
+      },
+      eventAt ? new Date(eventAt).toISOString() : null,
+    ),
+  }
+}
 
 export default async function DashboardPage() {
   const session = await requireSession('/dashboard')
@@ -57,6 +77,7 @@ export default async function DashboardPage() {
       monthShort: en?.monthShort ?? null,
       year: en?.year ?? null,
       cover: inv.coverKey ? mediaSrc(mediaBase, inv.coverKey) : null,
+      tpl: coverPreview(inv.coverKey, inv.coverCfg, inv.eventAt),
       // 발행된 초대장만, 행사 당일까지. 지난 행사는 칩을 숨김
       dday:
         inv.status === 'published' && left !== null && left >= 0

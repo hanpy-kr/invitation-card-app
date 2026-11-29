@@ -24,6 +24,13 @@ export function formatShortDate(value: Date | string): string {
   return `${p.year}.${p.month}.${p.day}`
 }
 
+/** 11월 29일 (올해가 아니면 2025년 11월 29일) — 방명록처럼 가볍게 보이는 날짜 */
+export function formatMonthDayKo(value: Date | string, now: Date = new Date()): string {
+  const [y, m, d] = toKstDateString(value).split('-').map(Number)
+  const thisYear = Number(toKstDateString(now).slice(0, 4))
+  return `${y === thisYear ? '' : `${y}년 `}${m}월 ${d}일`
+}
+
 /** 2027.12.26 */
 export function formatDotDate(value: Date | string): string {
   return toKstDateString(value).replaceAll('-', '.')

@@ -27,6 +27,14 @@
     color: var(--sub-1);
   }
 
+  // 장소 · 층/홀은 시간 아래 둘째 줄 (장소가 없으면 줄 자체가 없음)
+  .cl-venue {
+    display: var(--cl-on, none);
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--sub-1);
+  }
+
   .cl-month {
     display: var(--cl-on, none);
     margin: 34px 0 14px;

@@ -25,14 +25,51 @@
       color: var(--muted);
     }
 
-    button {
+    // 글 하나의 '⋯' 메뉴 (눌러야 '지우기'가 보임)
+    .menu {
+      position: relative;
       margin-left: auto;
+      align-self: center;
+    }
+
+    .more-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      height: 28px;
       border: 0;
       background: none;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: 1px;
       cursor: pointer;
-      padding: 2px 4px;
+    }
+
+    .pop {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      z-index: 2;
+      min-width: 88px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface, #fff);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+
+      button {
+        display: block;
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        background: none;
+        color: var(--text);
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+      }
     }
   }
 

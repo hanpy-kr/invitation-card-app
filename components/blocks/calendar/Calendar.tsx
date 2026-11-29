@@ -59,8 +59,8 @@ export default function Calendar({
         <p className={cx('cl-date')}>{formatDotDate(ctx.eventAt)}</p>
         <p className={cx('cl-when')}>
           {formatWeekdayKo(ctx.eventAt)} {formatTime(ctx.eventAt)}
-          {venue ? ` · ${venue}` : ''}
         </p>
+        {venue ? <p className={cx('cl-venue')}>{venue}</p> : null}
         <div className={cx('month')}>
           <div className={cx('month-title')}>
             {year}년 {month}월

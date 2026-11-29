@@ -4,7 +4,7 @@ import classNames from 'classnames/bind'
 import { useCallback, useEffect, useState } from 'react'
 
 import type { GuestbookConfig } from '@/shared/blocks'
-import { formatShortDate } from '@/shared/date'
+import { formatMonthDayKo } from '@/shared/date'
 import { checkGuestbook, type GuestbookEntryView } from '@/shared/guest-rules'
 
 import formStyles from '../common/guestForm.module.scss'
@@ -17,7 +17,8 @@ import styles from './Guestbook.module.scss'
 
 const cx = classNames.bind(styles)
 
-const SAMPLE: GuestbookEntryView[] = [
+// 미리보기 예시 글. 날짜는 그릴 때 정함(파일이 로드된 날로 굳으면 자정을 넘긴 서버에서 하이드레이션이 어긋남)
+const sampleEntries = (): GuestbookEntryView[] => [
   {
     id: 'sample',
     name: '하객',
@@ -28,7 +29,7 @@ const SAMPLE: GuestbookEntryView[] = [
 
 export default function Guestbook({ config, ctx }: { config: GuestbookConfig; ctx: BlockContext }) {
   const base = `/api/i/${ctx.slug}/guestbook`
-  const [entries, setEntries] = useState<GuestbookEntryView[]>(ctx.preview ? SAMPLE : [])
+  const [entries, setEntries] = useState<GuestbookEntryView[]>(() => (ctx.preview ? sampleEntries() : []))
   const [next, setNext] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name: '', password: '', message: '' })
@@ -37,6 +38,22 @@ export default function Guestbook({ config, ctx }: { config: GuestbookConfig; ct
   const [deleting, setDeleting] = useState<{ id: string; password: string; error: string } | null>(
     null,
   )
+  // 글마다 '⋯' 메뉴(지우기 하나) — 열려 있는 글 id
+  const [menuId, setMenuId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!menuId) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
+      if (e instanceof PointerEvent && (e.target as Element | null)?.closest('[data-gb-menu]')) return
+      setMenuId(null)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [menuId])
   // 목록은 방명록이 화면에 300px 안으로 가까워질 때 불러온다 (첫 화면 요청에서 제외)
   const [listRef, near] = useNearViewport<HTMLDivElement>('300px')
 
@@ -161,21 +178,34 @@ export default function Guestbook({ config, ctx }: { config: GuestbookConfig; ct
             <li key={entry.id}>
               <div className={cx('head')}>
                 <strong>{entry.name}</strong>
-                <time dateTime={entry.createdAt}>{formatShortDate(entry.createdAt)}</time>
+                <time dateTime={entry.createdAt}>{formatMonthDayKo(entry.createdAt)}</time>
                 {!ctx.preview ? (
-                  <button
-                    type="button"
-                    aria-label={`${entry.name}님 글 지우기`}
-                    onClick={() =>
-                      setDeleting(
-                        deleting?.id === entry.id
-                          ? null
-                          : { id: entry.id, password: '', error: '' },
-                      )
-                    }
-                  >
-                    지우기
-                  </button>
+                  <div className={cx('menu')} data-gb-menu>
+                    <button
+                      type="button"
+                      className={cx('more-btn')}
+                      aria-label={`${entry.name}님 글 더보기`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuId === entry.id}
+                      onClick={() => setMenuId(menuId === entry.id ? null : entry.id)}
+                    >
+                      ⋯
+                    </button>
+                    {menuId === entry.id ? (
+                      <div className={cx('pop')} role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuId(null)
+                            setDeleting({ id: entry.id, password: '', error: '' })
+                          }}
+                        >
+                          지우기
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <p className={cx('msg')}>{entry.message}</p>

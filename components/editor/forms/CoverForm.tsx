@@ -218,6 +218,13 @@ export default function CoverForm({
             onChange={(template) => set({ template })}
             lockedKeys={env.coverTemplates ? [] : ['a', 'c']}
             keys={['a', 'b', 'c']}
+            mine={{
+              groomEn: config.groomEn,
+              brideEn: config.brideEn,
+              venueEn: config.venueEn,
+              addressEn: config.addressEn,
+              eventAt,
+            }}
           />
           {coverTemplateLocked(config.template, env) ? (
             <p className={styles.hint}>
