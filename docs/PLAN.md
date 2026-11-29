@@ -537,7 +537,7 @@ DB 마이그레이션 `0017`(추가만): 테이블 `bring_claims` · `invitee_li
 
 ## 질문 (개발 세션 → 관리 세션)
 
-- ⏸ (premium-tryout) **운영 DB 데이터 보정 승인**: 마이그레이션 `0022_wedding_template_fx_none.sql`은 테이블 · 컬럼 변경이 아니라 `blocks.config`의 intro · effect를 결혼 1 · 2 · 3안 표지에서 'none'으로 바꾸는 UPDATE 1문이에요(그동안 하객에게 안 보이던 값이라 보이는 모습은 그대로). '마이그레이션은 추가만' 규칙의 예외라 운영 적용(main 병합 · 배포) 전에 승인해 주세요. 승인하지 않으면 파일을 빼고, 대신 기존 결혼 초대장에 봉투 · 꽃잎이 새로 나타나요.
+- ✅ 2026-11-29 사용자 승인(관리 세션 경유) — (premium-tryout) **운영 DB 데이터 보정 승인**: 마이그레이션 `0022_wedding_template_fx_none.sql`은 테이블 · 컬럼 변경이 아니라 `blocks.config`의 intro · effect를 결혼 1 · 2 · 3안 표지에서 'none'으로 바꾸는 UPDATE 1문이에요(그동안 하객에게 안 보이던 값이라 보이는 모습은 그대로). '마이그레이션은 추가만' 규칙의 예외라 운영 적용(main 병합 · 배포) 전에 승인해 주세요. 승인하지 않으면 파일을 빼고, 대신 기존 결혼 초대장에 봉투 · 꽃잎이 새로 나타나요.
 - (premium-tryout) 점검 시트의 가격은 `priceOfEvent`(허브 listProducts, 5분 캐시)를 그대로 써요. 결제가 닫혀 있으면(`PAYMENTS_LIVE` 꺼짐) 가격 대신 '프리미엄 결제하기 (준비 중)'이 비활성으로 보이고 [끄고 발행]만 가능해요. 그때 무료 사용자가 프리미엄 기능을 켠 채 발행하려면 끄고 발행해야 하는데, 결제를 열기 전에 이 문구를 확인해 주세요.
 
 - (크리스마스) CLAUDE.md 환경변수 목록에 `MANITO_ENABLED`(비우면 켜짐, `0`이면 마니또 전체 꺼짐) 한 줄 추가 부탁드려요. 개발 세션은 CLAUDE.md를 고치지 않아 `.env.example` · `amplify.yml`에만 넣었어요. 운영에서 끄려면 Amplify 환경변수 `MANITO_ENABLED=0` 후 재배포.
