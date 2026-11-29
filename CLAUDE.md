@@ -112,6 +112,7 @@ PAYMENTS_LIVE=                # 결제 화면 스위치(비우면 닫힘). 플�
 HANPY_API_ORIGIN=             # https://api.han-py.com (서버 전용)
 HANPY_SERVICE_TOKEN=          # 허브 서비스 토큰 (서버 전용, 값은 Amplify에만)
 HANPY_NOTIFY_SECRET=          # 허브 결제 알림 서명 키 (서버 전용, 값은 Amplify에만)
+MANITO_ENABLED=               # 크리스마스 마니또. 비우면 켜짐, 0이면 마니또 전체 꺼짐(긴급 차단용)
 ```
 
 Amplify 주의: 콘솔에 넣은 환경변수는 기본적으로 빌드 시점에만 보임. SSR 런타임(Route Handler)에서 쓰려면
