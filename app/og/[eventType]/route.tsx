@@ -32,10 +32,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventTy
   const { eventType } = await params
   // 크리스마스: 음각 · 금박이 들어간 정적 PNG(next/og로는 음각을 못 그림). 만드는 법은 docs/PLAN.md '크리스마스 파티'
   if (eventType === 'christmas') {
-    const png = await readFile(join(process.cwd(), 'public/share/christmas.png'))
-    return new Response(new Uint8Array(png), {
-      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
-    })
+    // 파일이 없으면(빌드가 깨지지 않게) 아래 기본 ImageResponse 카드로 대체
+    const png = await readFile(join(process.cwd(), 'public/share/christmas.png')).catch(() => null)
+    if (png)
+      return new Response(new Uint8Array(png), {
+        headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+      })
   }
   const label =
     LABEL[(EVENT_TYPES as readonly string[]).includes(eventType) ? (eventType as EventType) : 'etc']
