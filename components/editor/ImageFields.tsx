@@ -9,7 +9,7 @@ import { useEditorEnv } from './context'
 import styles from './ImageFields.module.scss'
 import { uploadImage } from './upload'
 
-function useUploader() {
+function useUploader(opts?: { drawing?: boolean }) {
   const env = useEditorEnv()
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -28,7 +28,7 @@ function useUploader() {
     for (let i = 0; i < files.length; i++) {
       setStatus(files.length > 1 ? `사진 올리는 중… (${i + 1}/${files.length})` : '사진 올리는 중…')
       try {
-        onEach(await uploadImage(env.invitationId, files[i]))
+        onEach(await uploadImage(env.invitationId, files[i], { drawing: opts?.drawing }))
       } catch (err) {
         setError((err as Error).message)
         break
@@ -73,12 +73,15 @@ export function SingleImageField({
   label,
   value,
   onChange,
+  drawing,
 }: {
   label: string
   value: MediaRef | null
   onChange: (ref: MediaRef | null) => void
+  /** 종이에 그린 그림: 올리기 전 밝기 · 대비 보정 */
+  drawing?: boolean
 }) {
-  const { env, status, error, remaining, run, busy } = useUploader()
+  const { env, status, error, remaining, run, busy } = useUploader({ drawing })
   return (
     <div className={styles.single}>
       <span className={styles.label}>{label}</span>

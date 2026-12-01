@@ -26,7 +26,7 @@ export interface Entitlements {
  *  - event  : 모임 연말 이벤트(결제 없이 사진 60 · 봉투 · 효과, 하단 문구 숨기기는 불가). shared/pricing.ts MEETUP_EVENT_UNTIL까지.
  *  - legacy : 옛 값. 결제 시작 전에 만든 초대장은 이제 premium과 같게 열려 resolvePlan이 더는 주지 않는다.
  */
-export type Plan = 'free' | 'legacy' | 'premium' | 'event'
+export type Plan = 'free' | 'legacy' | 'premium' | 'event' | 'kids'
 
 const FREE: Entitlements = {
   photoLimit: 10,
@@ -35,6 +35,13 @@ const FREE: Entitlements = {
   coverTemplates: false,
 }
 const EVENT: Entitlements = {
+  photoLimit: 60,
+  canHideMadeWith: false,
+  introEffects: true,
+  coverTemplates: false,
+}
+/** 가족 초대: 결제 없이 프리미엄(봉투 · 효과 · 사진 60장). 하단 문구 숨기기는 불가 */
+const KIDS: Entitlements = {
   photoLimit: 60,
   canHideMadeWith: false,
   introEffects: true,
@@ -67,13 +74,16 @@ export function getEntitlements(opts?: { plan?: Plan; anonymous?: boolean }): En
       ? PREMIUM
       : opts?.plan === 'event'
         ? EVENT
-        : FREE
+        : opts?.plan === 'kids'
+          ? KIDS
+          : FREE
   return opts?.anonymous ? { ...base, photoLimit: ANONYMOUS_PHOTO_LIMIT } : base
 }
 
 export const PLAN_FEATURES = { free: FREE, premium: PREMIUM } as const
 
 export type PlanBasis =
+  | 'kids-free'
   | 'payments-off'
   | 'hub'
   | 'parent'
@@ -98,8 +108,11 @@ export function planDecision(input: {
   derivedPremium: boolean
   /** 모임(결혼 · 돌 · 감사장 아닌 행사)인가 — 연말 이벤트 판단 */
   isMeetup: boolean
+  /** 가족 초대(kids) — 결제 · 허브 조회와 상관없이 무료 규칙. 하단 문구 숨기기 불가가 결제 꺼짐 때도 유지되도록 맨 먼저 판단 */
+  isKids?: boolean
 }): { plan: Plan; basis: PlanBasis } {
   const now = input.now ?? new Date()
+  if (input.isKids) return { plan: 'kids', basis: 'kids-free' }
   // 1. 결제 시작 전 → 모두 프리미엄
   if (!input.liveAt || now.getTime() < input.liveAt.getTime())
     return { plan: 'premium', basis: 'payments-off' }

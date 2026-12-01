@@ -109,6 +109,24 @@ export default function LocationForm({
 }: FormProps<'location'> & { eventType?: string }) {
   const set = patcher(update)
   const { geoSearchEnabled } = useEditorEnv()
+  if (eventType === 'kids') {
+    return (
+      <>
+        <TextField label="제목" value={config.title} maxLength={30} onChange={(title) => set({ title })} />
+        <TextField label="시간" hint="선택" value={config.time} maxLength={30} placeholder="예) 저녁 7시" onChange={(time) => set({ time })} />
+        <TextField
+          label="장소"
+          value={config.placeName}
+          maxLength={30}
+          placeholder="우리 집"
+          onChange={(placeName) => set({ placeName, address: '', lat: null, lng: null })}
+        />
+        <p className={fieldStyles.hint} data-testid="kids-location-hint">
+          &lsquo;우리 집&rsquo;처럼 글자만 적어요. 집 주소와 지도는 넣지 않아요.
+        </p>
+      </>
+    )
+  }
   return (
     <>
       {geoSearchEnabled ? (

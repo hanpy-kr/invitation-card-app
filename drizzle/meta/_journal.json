@@ -162,6 +162,13 @@
       "when": 1795940009125,
       "tag": "0022_wedding_template_fx_none",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796105540180,
+      "tag": "0023_kids_event_type",
+      "breakpoints": true
     }
   ]
 }

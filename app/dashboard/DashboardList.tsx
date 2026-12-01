@@ -37,6 +37,8 @@ export type CardItem = {
   tpl: { template: CoverTemplateKey; text: CoverTemplateText } | null
   /** D-403 (발행됨 + 행사 전일 때만) */
   dday: string | null
+  /** 가족 초대: 'N일 뒤 닫혀요' / '닫힘' 칩 글자 (발행 전 · 다른 종류는 null) */
+  kidsChip: { text: string; closed: boolean } | null
   plan: 'paid' | 'perk' | 'refunded' | null
   attendees: number
   responses: number
@@ -350,7 +352,13 @@ function CardV({ it }: { it: CardItem }) {
           >
             {it.published ? 'PUBLISHED' : 'DRAFT'}
           </span>
-          {it.dday ? <span className={styles.dday}>{it.dday}</span> : null}
+          {it.kidsChip ? (
+            <span className={styles.kidsChip} data-closed={it.kidsChip.closed} data-testid="kids-chip">
+              {it.kidsChip.text}
+            </span>
+          ) : it.dday ? (
+            <span className={styles.dday}>{it.dday}</span>
+          ) : null}
         </div>
         <div className={styles.vBody}>
           <div className={styles.vTitle}>{it.title}</div>
@@ -438,7 +446,13 @@ function CardH({ it }: { it: CardItem }) {
           <div className={styles.hTitle}>{it.title}</div>
           <div className={styles.hMeta}>
             {it.typeLabel} · {it.shortDate ?? '날짜 미정'}
-            {it.dday ? <span className={styles.ddayS}>{it.dday}</span> : null}
+            {it.kidsChip ? (
+              <span className={styles.ddayS} data-testid="kids-chip">
+                {it.kidsChip.text}
+              </span>
+            ) : it.dday ? (
+              <span className={styles.ddayS}>{it.dday}</span>
+            ) : null}
           </div>
         </div>
         {has ? (

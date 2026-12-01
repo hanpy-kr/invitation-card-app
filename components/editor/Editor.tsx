@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { BLOCK_LABELS, BLOCK_TYPES, parseBlockConfig, type BlockType } from '@/shared/blocks'
 import { collectMediaRefs } from '@/shared/media'
@@ -28,6 +28,9 @@ import AdminInfo from './AdminInfo'
 import PaidWelcome from './PaidWelcome'
 import Preview from './Preview'
 import { lockedPremiumFeatures } from '@/shared/entitlements'
+import { formatKoShort } from '@/shared/date'
+import { GREETING_PRESETS } from '@/shared/greeting-presets'
+import { KIDS_EDITOR_NOTICE, KIDS_EXPIRED_COPY, fillKidsTokens, kidsAuto } from '@/shared/kids'
 import PublishPanel from './PublishPanel'
 import { useAutosave, type SaveState } from './useAutosave'
 
@@ -60,6 +63,8 @@ export type EditorProps = {
   /** 관리자 전용 확인 줄 */
   /** 관리자(소유자)에게만: 맨 아래 [관리자 정보] 토글 */
   showAdmin?: boolean
+  /** 가족 초대(kids)만: 닫히는 시각 · 닫힘 여부. 닫히면 편집기는 보기만 */
+  kids?: { expiresAt: string | null; expired: boolean } | null
   /** 결제한 초대장이면 환불 가능 여부 */
   paid: { refundable: boolean } | null
   /** 결제 직후(주소 paid=1) + 서버가 실제 프리미엄으로 확인했을 때만 true: 결제 완료 모달 */
@@ -81,6 +86,55 @@ export default function Editor(props: EditorProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
   const [showPublish, setShowPublish] = useState(false)
+
+  // 가족 초대: 인사말 블록의 받는 분 · 아이 이름이 바뀌면 표지 제목 · 답장 · 미션 제목 · 초대장 제목이 따라 바뀜
+  // (주최자가 직접 고쳐 쓴 문구는 건드리지 않음 — 바뀌기 전 자동 문구와 같을 때만)
+  const kidsLast = useRef<{ recipient: string; children: string[] } | null>(null)
+  const kidsGreeting = blocks.find((b) => b.type === 'greeting')
+  const kidsKey =
+    meta.eventType === 'kids' && kidsGreeting?.type === 'greeting'
+      ? JSON.stringify([kidsGreeting.config.recipient, kidsGreeting.config.children])
+      : ''
+  useEffect(() => {
+    if (!kidsKey || props.kids?.expired) return
+    const [recipient, children] = JSON.parse(kidsKey) as [string, string[]]
+    const prev = kidsLast.current
+    kidsLast.current = { recipient, children }
+    if (!prev) return
+    const a = kidsAuto(prev.recipient, prev.children)
+    const n = kidsAuto(recipient, children)
+    setMeta((m) => (m.title === a.metaTitle ? { ...m, title: n.metaTitle } : m))
+    setBlocks((list) =>
+      list.map((b) => {
+        if (b.type === 'cover')
+          return {
+            ...b,
+            config: {
+              ...b.config,
+              title: b.config.title === a.coverTitle ? n.coverTitle : b.config.title,
+              subtitle: b.config.subtitle === a.coverSubtitle ? n.coverSubtitle : b.config.subtitle,
+            },
+          } as EditorBlock
+        if (b.type === 'rsvp') return { ...b, config: { ...b.config, recipient } } as EditorBlock
+        if (b.type === 'notice')
+          return {
+            ...b,
+            config: { ...b.config, title: b.config.title === a.noticeTitle ? n.noticeTitle : b.config.title },
+          } as EditorBlock
+        if (b.type === 'greeting') {
+          const same = GREETING_PRESETS.kids.some(
+            (t) => b.config.message === fillKidsTokens(t, prev.recipient, prev.children),
+          )
+          if (!same) return b
+          const idx = GREETING_PRESETS.kids.findIndex(
+            (t) => b.config.message === fillKidsTokens(t, prev.recipient, prev.children),
+          )
+          return { ...b, config: { ...b.config, message: fillKidsTokens(GREETING_PRESETS.kids[idx], recipient, children) } } as EditorBlock
+        }
+        return b
+      }),
+    )
+  }, [kidsKey, props.kids?.expired])
 
   const doc = useMemo(() => ({ meta, blocks }), [meta, blocks])
   const save = useAutosave(`/api/invitations/${props.id}`, doc)
@@ -200,10 +254,26 @@ export default function Editor(props: EditorProps) {
           <Link href="/help" className={styles.helpLink} target="_blank" aria-label="도움말">
             <IconHelp />
           </Link>
-          <button type="button" className={styles.publishBtn} onClick={() => setShowPublish(true)}>
-            {status === 'published' ? '공유하기' : '발행하기'}
-          </button>
+          {props.kids?.expired ? null : (
+            <button type="button" className={styles.publishBtn} onClick={() => setShowPublish(true)}>
+              {status === 'published' ? '공유하기' : '발행하기'}
+            </button>
+          )}
         </header>
+        {props.kids ? (
+          <p
+            className={styles.premiumNotice}
+            data-testid={props.kids.expired ? 'kids-expired-notice' : 'kids-notice'}
+            role="status"
+          >
+            {props.kids.expired
+              ? `${KIDS_EXPIRED_COPY}. 이제 보기만 할 수 있어요. 응답은 대시보드에서 계속 볼 수 있어요.`
+              : KIDS_EDITOR_NOTICE}
+            {props.kids.expiresAt && !props.kids.expired
+              ? ` (닫히는 시각: ${formatKoShort(props.kids.expiresAt)})`
+              : ''}
+          </p>
+        ) : null}
         {status === 'published' && locked.length > 0 ? (
           <p className={styles.premiumNotice} data-testid="published-premium-notice" role="status">
             프리미엄 기능({locked.map((f) => f.label).join(' · ')})을 켰어요. 저장은 되지만 하객 화면에는
@@ -237,7 +307,7 @@ export default function Editor(props: EditorProps) {
           </button>
         </nav>
 
-        <div className={styles.layout}>
+        <div className={styles.layout} inert={props.kids?.expired ? true : undefined}>
           <div className={styles.editPane} data-active={tab === 'edit'}>
             <section className={styles.group} data-en="BASICS" aria-label="기본 정보">
               <h2 className={styles.groupTitle}>기본 정보</h2>

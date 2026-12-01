@@ -60,7 +60,7 @@ export function BlockView({
         />
       )
     case 'location':
-      return <Location config={block.config} kakaoJsKey={ctx.kakaoJsKey} />
+      return <Location config={block.config} kakaoJsKey={ctx.kakaoJsKey} textOnly={ctx.eventType === 'kids'} />
     case 'rsvp':
       return <Rsvp config={block.config} ctx={ctx} />
     case 'guestbook':

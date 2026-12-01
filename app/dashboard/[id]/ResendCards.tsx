@@ -33,7 +33,7 @@ export default function ResendCards({
       label: '응답 안 한 분께 다시 보내기',
       feed: resendFeed('reminder', input, { url, imageUrl, deadline }),
     })
-  if (input.eventAt)
+  if (input.eventAt && input.eventType !== 'kids')
     cards.push({
       kind: 'dayBefore',
       label: '전날 안내 보내기',

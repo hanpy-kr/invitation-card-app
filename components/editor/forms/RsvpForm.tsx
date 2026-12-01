@@ -127,6 +127,17 @@ export default function RsvpForm({
   const set = patcher(update)
   const setQuestions = (fn: (qs: RsvpQuestion[]) => RsvpQuestion[]) =>
     update((c) => ({ ...c, questions: fn(c.questions) }))
+  if (config.mode === 'quick') {
+    return (
+      <>
+        <TextField label="제목" value={config.title} maxLength={30} onChange={(title) => set({ title })} />
+        <p className={fieldStyles.hint} data-testid="quick-rsvp-hint">
+          [갈게요!] [조금 늦어요] [오늘은 어려워요] 버튼으로 답장을 받아요. 이름 · 인원 · 식사는 묻지 않고,
+          답장은 &lsquo;{config.recipient.trim() || '가족'}&rsquo; 이름으로 모여요. 초대장이 닫히면 답장도 닫혀요.
+        </p>
+      </>
+    )
+  }
   return (
     <>
       <TextField

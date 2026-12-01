@@ -15,10 +15,23 @@ const cx = classNames.bind(styles)
 export default function Location({
   config,
   kakaoJsKey,
+  textOnly = false,
 }: {
   config: LocationConfig
   kakaoJsKey: string
+  /** 가족 초대: '우리 집' 같은 글자만. 주소 · 지도 · 길찾기 링크를 보여 주지 않는다 */
+  textOnly?: boolean
 }) {
+  if (textOnly) {
+    return config.placeName ? (
+      <Section eyebrow="LOCATION" title={config.title} className={cx('container')}>
+        <div className={cx('wrap-place')}>
+          {config.time ? <div className={cx('txt-time')}>{config.time}</div> : null}
+          <div className={cx('txt-name')}>{config.placeName}</div>
+        </div>
+      </Section>
+    ) : null
+  }
   if (!config.placeName && !config.address) return null
   const place = {
     name: config.placeName,

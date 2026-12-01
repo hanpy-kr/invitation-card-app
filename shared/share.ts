@@ -3,6 +3,7 @@ import { formatEventDateTime, formatKoShort, formatTime } from './date'
 import { coverShareSrc, findCover } from './covers'
 import { mediaSrc, shareKey } from './media'
 import { isDateVoting } from './vote'
+import { kidsCardTitle, kidsWhenLabel } from './kids'
 
 /** OG 태그와 카카오 공유 카드가 같은 제목 · 설명 · 이미지를 쓰도록 한 곳에서 만든다 */
 type ShareBlock = { type: string; visible: boolean; config: unknown }
@@ -16,12 +17,26 @@ export type ShareInput = {
   share?: { title: string; description: string; image: PhotoRef | null }
 }
 
+/** 가족 초대: 인사말 블록에 적은 아이 이름들 */
+function kidsChildrenOf(blocks: ShareBlock[]): string[] {
+  const g = blocks.find((b) => b.type === 'greeting')
+  const c = (g?.config as { children?: string[] } | undefined)?.children
+  return Array.isArray(c) ? c : []
+}
+
 export function shareTitle(inv: ShareInput): string {
+  if (inv.eventType === 'kids' && !inv.share?.title) return kidsCardTitle(kidsChildrenOf(inv.blocks))
   return inv.share?.title || inv.title || EVENT_TYPE_LABELS[inv.eventType]
 }
 
 export function shareDescription(inv: ShareInput): string {
   if (inv.share?.description) return inv.share.description
+  // 가족 초대: '오늘 저녁 7시 · 우리 집' (장소 이름은 주최자가 적은 글자만, 주소 · 지도는 쓰지 않음)
+  if (inv.eventType === 'kids') {
+    const loc = inv.blocks.find((b) => b.type === 'location' && b.visible)
+    const place = loc ? (loc.config as { placeName?: string }).placeName : ''
+    return [inv.eventAt ? kidsWhenLabel(inv.eventAt) : '', place].filter(Boolean).join(' · ') || '답장을 기다려요'
+  }
   // 크리스마스 파티 기본 문구: '12월 24일 (목) 오후 7시 · 참석 여부와 가져올 것을 알려 주세요' (나눠 맡기가 숨김이면 '가져올 것' 뺌)
   if (inv.eventType === 'christmas' && !isDateVoting(inv.blocks)) {
     const bring = inv.blocks.some((b) => b.type === 'bring' && b.visible)
@@ -110,6 +125,8 @@ export function kakaoFeed(opts: {
   description: string
   imageUrl: string
   rsvp: boolean
+  /** 가족 초대: 버튼 글자가 [초대장 열기] [바로 답장하기] */
+  kids?: boolean
 }): KakaoFeed {
   const link = { mobileWebUrl: opts.url, webUrl: opts.url }
   const rsvpUrl = `${opts.url}?go=rsvp`
@@ -117,9 +134,9 @@ export function kakaoFeed(opts: {
     objectType: 'feed',
     content: { title: opts.title, description: opts.description, imageUrl: opts.imageUrl, link },
     buttons: [
-      { title: '초대장 보기', link },
+      { title: opts.kids ? '초대장 열기' : '초대장 보기', link },
       ...(opts.rsvp
-        ? [{ title: '참석 여부 알리기', link: { mobileWebUrl: rsvpUrl, webUrl: rsvpUrl } }]
+        ? [{ title: opts.kids ? '바로 답장하기' : '참석 여부 알리기', link: { mobileWebUrl: rsvpUrl, webUrl: rsvpUrl } }]
         : []),
     ],
   }
@@ -138,6 +155,21 @@ export function resendFeed(
   const link = { mobileWebUrl: opts.url, webUrl: opts.url }
   const rsvpUrl = `${opts.url}?go=rsvp`
   const rsvp = { title: '참석 여부 알리기', link: { mobileWebUrl: rsvpUrl, webUrl: rsvpUrl } }
+  // 가족 초대 다시 보내기: '아직 답장이 없어요!'
+  if (inv.eventType === 'kids' && kind === 'reminder')
+    return {
+      objectType: 'feed',
+      content: {
+        title: '아직 답장이 없어요!',
+        description: shareDescription(inv),
+        imageUrl: opts.imageUrl,
+        link: { mobileWebUrl: rsvpUrl, webUrl: rsvpUrl },
+      },
+      buttons: [
+        { title: '바로 답장하기', link: { mobileWebUrl: rsvpUrl, webUrl: rsvpUrl } },
+        { title: '초대장 열기', link },
+      ],
+    }
   if (kind === 'reminder') {
     const [, m, d] = (opts.deadline ?? '').split('-').map(Number)
     return {

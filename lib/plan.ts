@@ -95,6 +95,7 @@ export function planOf(row: {
     premiumOrderId: row.premiumOrderId,
     derivedPremium: Boolean(row.derivedPremium),
     isMeetup: !isFamilyEvent(row.eventType),
+    isKids: row.eventType === 'kids',
   })
 }
 
@@ -107,9 +108,10 @@ export function planBadgeOf(row: Parameters<typeof planOf>[0]): 'paid' | 'perk' 
     premiumOrderId: row.premiumOrderId,
     derivedPremium: Boolean(row.derivedPremium),
     isMeetup: !isFamilyEvent(row.eventType),
+    isKids: row.eventType === 'kids',
   })
   if (basis === 'hub' || basis === 'old-order') return 'paid'
-  if (basis === 'before-live' || basis === 'meetup-event' || basis === 'parent') return 'perk'
+  if (basis === 'before-live' || basis === 'meetup-event' || basis === 'parent' || basis === 'kids-free') return 'perk'
   return null
 }
 
@@ -122,6 +124,7 @@ export function newInvitationPlan(eventType: EventType): Plan {
     premiumOrderId: null,
     derivedPremium: false,
     isMeetup: !isFamilyEvent(eventType),
+    isKids: eventType === 'kids',
   })
 }
 

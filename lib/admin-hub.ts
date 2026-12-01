@@ -57,6 +57,7 @@ const BASIS_REASON: Record<PlanBasis, string> = {
   'old-order': '옛 결제',
   'before-live': '결제 오픈 전에 만듦',
   'meetup-event': '모임 무료 이벤트',
+  'kids-free': '가족 초대(무료)',
   free: '결제 전(무료)',
 }
 
@@ -119,6 +120,7 @@ export async function adminInvitationInfo(userId: string, id: string): Promise<A
     premiumOrderId: row.premiumOrderId,
     derivedPremium: Boolean(row.derivedPremium),
     isMeetup: !isFamilyEvent(row.eventType),
+    isKids: row.eventType === 'kids',
   })
 
   let payment: string

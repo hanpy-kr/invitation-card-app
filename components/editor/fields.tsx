@@ -14,12 +14,17 @@ export function TextField({
   maxLength,
   placeholder,
   type = 'text',
+  min,
+  max,
 }: Base & {
   value: string
   onChange: (v: string) => void
   maxLength?: number
   placeholder?: string
   type?: 'text' | 'date' | 'time'
+  /** type이 date일 때 고를 수 있는 범위(YYYY-MM-DD) */
+  min?: string
+  max?: string
 }) {
   const id = useId()
   const input = (
@@ -28,6 +33,8 @@ export function TextField({
       className={styles.input}
       type={type}
       value={value}
+      min={min}
+      max={max}
       maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}

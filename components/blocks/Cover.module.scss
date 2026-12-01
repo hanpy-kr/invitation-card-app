@@ -63,6 +63,42 @@
     }
   }
 
+  // 가족 초대 표지: 손글씨 제목을 크게, 날짜는 '오늘 저녁 7시' 한 줄
+  &.kids {
+    padding-top: 72px;
+    padding-bottom: 24px;
+
+    .kids-when {
+      @include display-font;
+      font-size: 20px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .txt-title {
+      font-size: 38px;
+      line-height: 1.35;
+      letter-spacing: 0;
+    }
+
+    .txt-subtitle {
+      font-size: 22px;
+      margin-top: 8px;
+    }
+  }
+
+  // 종이에 그린 그림: 흰 종이 바탕에 곱하기(multiply)로 얹어 종이 결 · 연필 선이 그대로 살아남
+  .wrap-drawing {
+    background: #fbfaf6;
+    border-radius: 2px;
+    box-shadow: 0 1px 0 rgba(47, 42, 38, 0.08);
+
+    img {
+      mix-blend-mode: multiply;
+      object-fit: contain;
+    }
+  }
+
   .txt-title {
     @include display-font;
     font-size: 26px;

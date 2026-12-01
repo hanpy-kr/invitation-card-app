@@ -47,6 +47,7 @@ export default async function EditPage({
       upsell={inv.upsell}
       showAdmin={inv.showAdmin}
       paid={inv.paid}
+      kids={inv.kids}
       // 주소의 paid=1은 '어느 안내를 띄울지'만 정한다. 실제 프리미엄인지는 서버 플랜으로 확인
       paidWelcome={paidParam === '1' && inv.plan === 'premium'}
     />

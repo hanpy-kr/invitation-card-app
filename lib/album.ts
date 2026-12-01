@@ -11,6 +11,7 @@ import { thumbKey } from '@/shared/media'
 
 import { getAccess } from './access'
 import { ApiError } from './api'
+import { assertKidsOpen } from './kids'
 import { signPayload, verifyPayload } from './auth/token'
 import { getDb, schema } from './db/client'
 import { isUuid } from './editor'
@@ -62,7 +63,7 @@ async function albumInvitation(slug: string): Promise<{ id: string }> {
   if (!/^[a-z0-9]{8}$/.test(slug)) throw new ApiError(404, '초대장을 찾을 수 없어요.')
   const row = await getDb().query.invitations.findFirst({
     where: and(eq(schema.invitations.slug, slug), eq(schema.invitations.status, 'published')),
-    columns: { id: true },
+    columns: { id: true, eventType: true, publishedAt: true },
     with: {
       blocks: {
         columns: { id: true },
@@ -70,6 +71,7 @@ async function albumInvitation(slug: string): Promise<{ id: string }> {
       },
     },
   })
+  if (row) assertKidsOpen(row)
   if (!row || row.blocks.length === 0) throw new ApiError(404, '앨범을 찾을 수 없어요.')
   return { id: row.id }
 }

@@ -15,6 +15,7 @@ export const PRICE_KRW: Record<EventType, number> = {
   birthday: 3900,
   housewarming: 3900,
   christmas: 3900,
+  kids: 0,
 }
 
 export const priceFor = (eventType: EventType): number => PRICE_KRW[eventType]

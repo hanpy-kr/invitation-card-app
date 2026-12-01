@@ -12,7 +12,7 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
     if (res.status === 401) {
       window.location.href = `/api/auth/kakao/login?next=${encodeURIComponent(window.location.pathname)}`
     }
-    throw new Error(data.error ?? '잠시 후 다시 시도해 주세요.')
+    throw Object.assign(new Error(data.error ?? '잠시 후 다시 시도해 주세요.'), { status: res.status, data })
   }
   return data
 }

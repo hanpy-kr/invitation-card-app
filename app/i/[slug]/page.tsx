@@ -22,6 +22,9 @@ import { makeOwnNote, seasonNow } from '@/shared/season'
 import { SAMPLE_SLUG } from '@/shared/site'
 import { resolveFont, themeStyle } from '@/shared/themes'
 
+import { KIDS_EXPIRED_COPY } from '@/shared/kids'
+
+import Expired from './Expired'
 import GuestFooter from './GuestFooter'
 import LargeTextToggle from './LargeTextToggle'
 import ViewBeacon from './ViewBeacon'
@@ -36,6 +39,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const inv = await getPublishedInvitation(slug)
   if (!inv) return { title: '초대장을 찾을 수 없어요', robots: { index: false } }
+  // 닫힌 가족 초대: 아이 이름 · 그림이 OG에 남지 않도록 제목 · 설명 · 이미지를 고정 문구로
+  if (inv.expired)
+    return {
+      title: KIDS_EXPIRED_COPY,
+      description: 'dearday 가족 초대',
+      robots: { index: false, follow: false },
+      openGraph: { type: 'website', siteName: 'dearday', locale: 'ko_KR', title: KIDS_EXPIRED_COPY, images: [{ url: '/og/etc' }] },
+    }
 
   const title = shareTitle(inv)
   const description = shareDescription(inv)
@@ -62,6 +73,7 @@ export default async function InvitationPage({ params }: Props) {
   const { slug } = await params
   const inv = await getPublishedInvitation(slug)
   if (!inv) notFound()
+  if (inv.expired) return <Expired />
 
   // 손글씨로 그려질 글자에 필요한 폰트 조각만 HTML에서 바로 받기 시작
   const font = resolveFont(inv.theme, inv.font)
@@ -106,6 +118,7 @@ export default async function InvitationPage({ params }: Props) {
             description: shareDescription(inv),
             imageUrl: absolute(siteUrl(), shareImagePath(inv, ctx.mediaBaseUrl)),
             rsvp: acceptsRsvp(inv.blocks),
+            kids: inv.eventType === 'kids',
           })}
         />
       </main>

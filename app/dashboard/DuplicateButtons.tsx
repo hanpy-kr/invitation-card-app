@@ -19,7 +19,11 @@ export default function DuplicateButtons({ id, eventType }: { id: string; eventT
       })
       router.push(`/edit/${newId}`)
     } catch (err) {
-      window.alert((err as Error).message)
+      const e = err as Error & { status?: number; data?: { code?: string; existingId?: string } }
+      if (e.status === 409 && e.data?.code === 'KIDS_LIMIT' && e.data.existingId) {
+        // 가족 초대는 동시에 1개: 이어서 만들기로 안내
+        if (window.confirm(`${e.message}\n\n만들던 초대장을 이어서 만들까요?`)) router.push(`/edit/${e.data.existingId}`)
+      } else window.alert(e.message)
       setBusy(null)
     }
   }

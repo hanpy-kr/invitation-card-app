@@ -25,7 +25,11 @@ export default async function NewInvitationPage({
   const { from, type } = await searchParams
   const fromSlug = typeof from === 'string' && /^[a-z0-9]{8}$/.test(from) ? from : null
   await requireSession(
-    fromSlug ? `/new?from=${fromSlug}` : type === 'christmas' ? '/new?type=christmas' : '/new',
+    fromSlug
+      ? `/new?from=${fromSlug}`
+      : type === 'christmas' || type === 'kids'
+        ? `/new?type=${type}`
+        : '/new',
   )
   // 지금 새로 만드는 결혼 초대장의 플랜 → 프리미엄이 필요한 표지 안(결제 전에는 모두 열려 있어 빈 배열)
   const ent = getEntitlements({ plan: newInvitationPlan('wedding') })

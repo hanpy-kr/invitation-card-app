@@ -18,6 +18,7 @@ import { postJson, readLocal, removeLocal, writeLocal } from '../common/storage'
 import Text from '../common/Text'
 import Attendees from './Attendees'
 import Manito from './Manito'
+import QuickRsvp from './QuickRsvp'
 import type { BlockContext } from '../types'
 
 type Saved = {
@@ -85,7 +86,12 @@ function deadlineLabel(deadline: string): string {
   return `${m}월 ${d}일까지 알려 주세요.`
 }
 
+/** 가족 초대는 이름 · 인원 · 식사 없이 버튼 세 개로 답장(QuickRsvp). 나머지는 기존 참석 폼 */
 export default function Rsvp({ config, ctx }: { config: RsvpConfig; ctx: BlockContext }) {
+  return config.mode === 'quick' ? <QuickRsvp config={config} ctx={ctx} /> : <FullRsvp config={config} ctx={ctx} />
+}
+
+function FullRsvp({ config, ctx }: { config: RsvpConfig; ctx: BlockContext }) {
   const storageKey = `dearday:rsvp:${ctx.slug}`
   const [saved, setSaved] = useState<Saved | null>(null)
   const [open, setOpen] = useState(false)

@@ -1,6 +1,7 @@
 'use client'
 
 import { EVENT_TYPE_LABELS, EVENT_TYPE_ORDER } from '@/shared/blocks'
+import { KIDS_DATE_ERROR, kidsDateWindow } from '@/shared/kids'
 import { kstInputToIso, toKstDateString, toKstTimeString } from '@/shared/date'
 import type { InvitationMeta } from '@/shared/invitation'
 import { FONT_KEYS, FONTS, fontSample } from '@/shared/fonts'
@@ -29,6 +30,9 @@ export function BasicsForm({ meta, onChange }: Props) {
   const date = meta.eventAt ? toKstDateString(meta.eventAt) : ''
   const time = meta.eventAt ? toKstTimeString(meta.eventAt) : ''
   const set = (patch: Partial<InvitationMeta>) => onChange((m) => ({ ...m, ...patch }))
+  const kids = meta.eventType === 'kids'
+  const win = kids ? kidsDateWindow() : null
+  const outOfWindow = kids && date !== '' && win !== null && (date < win.from || date > win.to)
   return (
     <>
       <TextField
@@ -43,6 +47,8 @@ export function BasicsForm({ meta, onChange }: Props) {
           label="날짜"
           type="date"
           value={date}
+          min={win?.from}
+          max={win?.to}
           onChange={(d) => set({ eventAt: kstInputToIso(d, time) })}
         />
         <TextField
@@ -52,12 +58,19 @@ export function BasicsForm({ meta, onChange }: Props) {
           onChange={(t) => set({ eventAt: kstInputToIso(date, t) })}
         />
       </FieldRow>
-      <Select
-        label="행사 종류"
-        value={meta.eventType}
-        options={EVENT_TYPE_ORDER.map((t) => ({ value: t, label: EVENT_TYPE_LABELS[t] }))}
-        onChange={(eventType) => set({ eventType })}
-      />
+      {kids ? (
+        <p className={fieldStyles.hint} data-testid="kids-date-hint" role={outOfWindow ? 'alert' : undefined}>
+          {outOfWindow ? KIDS_DATE_ERROR : '날짜는 오늘 · 내일 · 모레 중에서 골라요.'}
+        </p>
+      ) : (
+        <Select
+          label="행사 종류"
+          value={meta.eventType}
+          // 가족 초대는 다른 종류와 서로 바꿀 수 없어요(서버도 막음)
+          options={EVENT_TYPE_ORDER.filter((t) => t !== 'kids').map((t) => ({ value: t, label: EVENT_TYPE_LABELS[t] }))}
+          onChange={(eventType) => set({ eventType })}
+        />
+      )}
     </>
   )
 }

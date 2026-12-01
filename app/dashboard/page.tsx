@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { requireSession } from '@/lib/auth/session'
 import { listMyInvitations, type CardCover } from '@/lib/dashboard'
 import { planBadgeOf } from '@/lib/plan'
+import { isKidsExpired, kidsDaysLeft } from '@/shared/kids'
 import { getNotifyState } from '@/lib/notify'
 import { GROBLE_ORDER_URL, listHubOrders } from '@/lib/hub-orders'
 import RefundGuide from '@/components/site/RefundGuide'
@@ -84,6 +85,12 @@ export default async function DashboardPage() {
           ? left === 0
             ? 'D-DAY'
             : `D-${left}`
+          : null,
+      kidsChip:
+        inv.eventType === 'kids' && inv.publishedAt
+          ? isKidsExpired(inv.publishedAt)
+            ? { text: '닫힘', closed: true }
+            : { text: `${kidsDaysLeft(inv.publishedAt)}일 뒤 닫혀요`, closed: false }
           : null,
       plan: badge ?? (refunded ? 'refunded' : null),
       attendees: inv.attendees,

@@ -75,7 +75,7 @@ export const THEMES = {
   sky: {
     label: '스카이',
     font: 'gaegu',
-    events: ['dol', 'birthday', 'thanks'],
+    events: ['dol', 'birthday', 'thanks', 'kids'],
     vars: { accent: '#548dbb' }, // 원래 #5b9fd6 (2.5 → 3.2)
   },
   wine: {

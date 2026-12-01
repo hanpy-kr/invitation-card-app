@@ -14,11 +14,13 @@ import type { EditorBlock, InvitationMeta, SaveInvitationInput } from '@/shared/
 import { findCover } from '@/shared/covers'
 import { editorPhotoLimit, getEntitlements, lockedPremiumFeatures, type Plan } from '@/shared/entitlements'
 import { isFamilyEvent } from '@/shared/pricing'
+import { KIDS_DATE_ERROR, isKidsDateOk, isKidsExpired, kidsExpiresAt } from '@/shared/kids'
 import { collectAudioRefs, collectMediaRefs } from '@/shared/media'
 import { buildFromLayout, buildTemplate } from '@/shared/templates'
 import type { EventType } from '@/shared/blocks'
 
 import { canEditWhere, getAccess } from './access'
+import { assertKidsSlot } from './kids'
 import { isAdmin } from './stats'
 import { refundStatus } from './refund'
 import { canCheckout, derivedPremiumSql, hasPaidPremium, planOf } from './plan'
@@ -59,6 +61,8 @@ export type EditableInvitation = {
   /** 관리자 전용 한 줄(허브에 바로 물어본 값 · 프리미엄 근거). 관리자가 아니면 null */
   /** 관리자 + 소유자: 편집기 맨 아래 [관리자 정보] 토글을 보여 줌 */
   showAdmin: boolean
+  /** 가족 초대(kids)만: 닫히는 시각(처음 발행 + 72시간)과 닫힘 여부. 닫히면 편집기는 보기만 가능 */
+  kids: { expiresAt: string | null; expired: boolean } | null
   /** 결제한 초대장이면 환불 가능 여부 (지우기 확인창에서 안내) */
   paid: { refundable: boolean } | null
 }
@@ -143,6 +147,8 @@ export async function createInvitation(
       )
     }
   }
+  // 가족 초대: 계정당 만료 안 된 1개(초안 포함). 나도 만들기로 kids가 정해진 경우도 여기서 막는다
+  if (eventType === 'kids') await assertKidsSlot(userId)
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await getDb().transaction(async (tx) => {
@@ -257,9 +263,16 @@ export async function getEditableInvitation(
     coverTemplates: ent.coverTemplates,
     canHideMadeWith: ent.canHideMadeWith,
     paid,
+    kids:
+      row.eventType === 'kids'
+        ? {
+            expiresAt: kidsExpiresAt(row.publishedAt)?.toISOString() ?? null,
+            expired: isKidsExpired(row.publishedAt),
+          }
+        : null,
     showAdmin,
     upsell:
-      !hasPaidPremium(row) && row.ownerId === userId && (await canCheckout(userId))
+      row.eventType !== 'kids' && !hasPaidPremium(row) && row.ownerId === userId && (await canCheckout(userId))
         ? { price: await priceOfEvent(row.eventType), openSale: isFamilyEvent(row.eventType), event: plan === 'event' }
         : null,
   }
@@ -282,6 +295,28 @@ export async function saveInvitation(
   }
   const ids = new Set(input.blocks.map((b) => b.id))
   if (ids.size !== input.blocks.length) throw new ApiError(400, '블록 id가 중복됐어요.')
+
+  // 가족 초대 규칙: 닫힌 초대장은 고칠 수 없고, kids ↔ 다른 종류 바꾸기 금지, 날짜는 오늘~모레만
+  {
+    const [cur] = await getDb()
+      .select({
+        eventType: schema.invitations.eventType,
+        eventAt: schema.invitations.eventAt,
+        publishedAt: schema.invitations.publishedAt,
+      })
+      .from(schema.invitations)
+      .where(and(eq(schema.invitations.id, id), canEditWhere(userId)))
+    if (cur) {
+      if (cur.eventType === 'kids' && isKidsExpired(cur.publishedAt))
+        throw new ApiError(403, '3일이 지나 닫힌 초대장이라 고칠 수 없어요.')
+      if ((cur.eventType === 'kids') !== (input.meta.eventType === 'kids'))
+        throw new ApiError(400, '가족 초대와 다른 종류는 서로 바꿀 수 없어요.')
+      if (input.meta.eventType === 'kids' && input.meta.eventAt) {
+        const changed = new Date(input.meta.eventAt).getTime() !== (cur.eventAt?.getTime() ?? NaN)
+        if (changed && !isKidsDateOk(input.meta.eventAt)) throw new ApiError(400, KIDS_DATE_ERROR)
+      }
+    }
+  }
 
   const cover = input.blocks.find((b) => b.type === 'cover' && b.visible)
   const coverMediaId = cover?.type === 'cover' ? (cover.config.image?.id ?? null) : null
@@ -337,6 +372,12 @@ export async function saveInvitation(
       )
     const blocksToSave = input.blocks
       .filter((b) => !isManaged(b))
+      // 가족 초대: 장소는 글자만 — 주소 · 지도 좌표 · 교통 안내는 저장하지 않는다
+      .map((b) =>
+        input.meta.eventType === 'kids' && b.type === 'location'
+          ? { ...b, config: { ...b.config, address: '', detail: '', lat: null, lng: null, subway: '', bus: '', parking: '' } }
+          : b,
+      )
       .map((b) => (b.type === 'vote' ? { ...b, config: { ...b.config, ...voteState } } : b))
 
     await tx.delete(schema.blocks).where(eq(schema.blocks.invitationId, id))
@@ -449,6 +490,21 @@ export async function setPublished(
         403,
         `프리미엄 기능(${locked.map((f) => f.label).join(' · ')})을 켜 두셨어요. 결제하거나 '프리미엄 기능 끄고 발행'을 눌러 주세요.`,
       )
+  }
+  if (published) {
+    const [cur] = await getDb()
+      .select({
+        eventType: schema.invitations.eventType,
+        eventAt: schema.invitations.eventAt,
+        publishedAt: schema.invitations.publishedAt,
+      })
+      .from(schema.invitations)
+      .where(eq(schema.invitations.id, id))
+    if (cur?.eventType === 'kids') {
+      if (isKidsExpired(cur.publishedAt)) throw new ApiError(403, '3일이 지나 닫힌 초대장이에요.')
+      // 처음 발행할 때만 날짜 창을 본다(이미 발행한 뒤 다시 켜는 건 그대로)
+      if (!cur.publishedAt && !isKidsDateOk(cur.eventAt)) throw new ApiError(400, KIDS_DATE_ERROR)
+    }
   }
   const [row] = await getDb()
     .update(schema.invitations)

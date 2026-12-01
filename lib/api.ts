@@ -11,6 +11,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** 응답 JSON에 같이 실을 값(예: 409의 기존 초대장 id) */
+    public extra?: Record<string, unknown>,
   ) {
     super(message)
   }
@@ -60,7 +62,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args)
     } catch (err) {
-      if (err instanceof ApiError) return json({ error: err.message }, err.status)
+      if (err instanceof ApiError) return json({ error: err.message, ...err.extra }, err.status)
       console.error('[api]', err)
       return json({ error: '잠시 후 다시 시도해 주세요.' }, 500)
     }

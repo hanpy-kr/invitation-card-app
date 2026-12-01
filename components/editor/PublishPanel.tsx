@@ -14,6 +14,7 @@ import {
   shareImagePath,
   shareTitle,
 } from '@/shared/share'
+import { KIDS_DATE_ERROR, isKidsDateOk } from '@/shared/kids'
 import { hasPlaceholder } from '@/shared/templates'
 import { parseYoutubeId } from '@/shared/video'
 import { isDateVoting, usableOptions } from '@/shared/vote'
@@ -81,6 +82,9 @@ export default function PublishPanel(props: Props) {
   const title = shareTitle(card)
   const description = shareDescription(card)
   const warnings = checkBeforePublish(props.meta, props.blocks)
+  // 가족 초대: 날짜가 오늘 · 내일 · 모레가 아니면 발행을 막는다(서버도 같은 규칙으로 400)
+  const kidsDateBlocked =
+    props.meta.eventType === 'kids' && status === 'draft' && !isKidsDateOk(props.meta.eventAt)
   const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   async function shareKakao() {
@@ -94,6 +98,7 @@ export default function PublishPanel(props: Props) {
           description,
           imageUrl: absolute(siteUrl, shareImagePath(card, props.mediaBaseUrl)),
           rsvp: acceptsRsvp(props.blocks),
+          kids: props.meta.eventType === 'kids',
         }),
       )
     } catch {
@@ -186,6 +191,13 @@ export default function PublishPanel(props: Props) {
               </section>
             ) : null}
             {props.locked.length === 0 ? <PremiumBlock id={id} upsell={props.upsell} /> : null}
+            {kidsDateBlocked ? (
+              <p className={styles.sheetMsg} role="alert" data-testid="kids-date-block">
+                {KIDS_DATE_ERROR}
+              </p>
+            ) : props.meta.eventType === 'kids' ? (
+              <p className={styles.sheetDesc}>발행하고 3일이 지나면 하객 화면이 닫혀요.</p>
+            ) : null}
             {warnings.length > 0 ? (
               <ul className={styles.warnings} aria-label="발행 전에 확인해 보세요">
                 {warnings.map((w) => (
@@ -217,7 +229,7 @@ export default function PublishPanel(props: Props) {
               <button
                 type="button"
                 className={styles.primary}
-                disabled={busy}
+                disabled={busy || kidsDateBlocked}
                 onClick={() => setPublished(true)}
               >
                 {busy ? '발행하는 중…' : '발행하기'}
@@ -309,7 +321,7 @@ function checkBeforePublish(meta: InvitationMeta, blocks: EditorBlock[]): string
     if (b.type === 'cover' && b.config.layout === 'design' && !findCover(b.config.designKey)) {
       out.push('표지 디자인을 고르지 않았어요 (글자만 표지로 나와요).')
     }
-    if (b.type === 'location' && !b.config.address) out.push('오시는 길에 주소가 비어 있어요.')
+    if (b.type === 'location' && meta.eventType !== 'kids' && !b.config.address) out.push('오시는 길에 주소가 비어 있어요.')
     if (b.type === 'gallery' && b.config.images.length === 0)
       out.push('사진첩에 사진이 없어요 (빈 블록은 안 보여요).')
     if (b.type === 'account' && !b.config.groups.some((g) => g.accounts.some((a) => a.number)))

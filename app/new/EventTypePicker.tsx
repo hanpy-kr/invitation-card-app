@@ -8,6 +8,8 @@ import { api } from '@/components/ui/api'
 import type { CoverTemplateKey } from '@/shared/blocks'
 import { EVENT_TYPE_LABELS, type EventType } from '@/shared/blocks'
 
+import { KIDS_SUB } from '@/shared/kids'
+
 import styles from './page.module.scss'
 
 /** 행사 아이콘: 가는 선 그림(24px, 포인트 색). 이모지는 종이 · 프리미엄 느낌과 맞지 않아 뺌 */
@@ -53,6 +55,13 @@ const ICONS: Record<EventType, React.ReactNode> = {
       <path d="M10.5 19.5v-5h3v5" />
     </>
   ),
+  kids: (
+    <>
+      <path d="M12 4l7 5.5V19.5H5V9.5z" />
+      <path d="M9 19.5v-5h6v5" />
+      <path d="M3.5 21h17" />
+    </>
+  ),
   christmas: (
     <>
       <path d="M12 3.5l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.4-2.5 1.4.5-2.8-2-2 2.8-.4z" />
@@ -81,6 +90,11 @@ const ICONS: Record<EventType, React.ReactNode> = {
 }
 
 const GROUPS: { en: string; title: string; items: { type: EventType; sub: string }[] }[] = [
+  {
+    en: 'TODAY',
+    title: '오늘 · 내일',
+    items: [{ type: 'kids', sub: KIDS_SUB }],
+  },
   {
     en: 'FAMILY',
     title: '가족 행사',
@@ -116,6 +130,8 @@ export default function EventTypePicker({
   const router = useRouter()
   const [pending, setPending] = useState<EventType | null>(null)
   const [error, setError] = useState('')
+  // 가족 초대는 계정당 만료 안 된 1개 — 서버가 409로 알려 주면 이어서 만들기 / 지우고 새로 만들기를 묻는다
+  const [kidsLimit, setKidsLimit] = useState<string | null>(null)
   // 결혼을 고르면 '표지 고르기' 단계 (1안 · 2안 · 3안 · 내 사진 표지). 기본은 2안
   const [coverStep, setCoverStep] = useState(false)
   const [cover, setCover] = useState<CoverTemplateKey | 'photo'>('b')
@@ -128,6 +144,23 @@ export default function EventTypePicker({
         body: coverTemplate ? { eventType, coverTemplate } : { eventType },
       })
       router.push(`/edit/${id}`)
+    } catch (err) {
+      const e = err as Error & { status?: number; data?: { code?: string; existingId?: string } }
+      if (e.status === 409 && e.data?.code === 'KIDS_LIMIT' && e.data.existingId) {
+        setKidsLimit(e.data.existingId)
+        setError('')
+      } else setError(e.message)
+      setPending(null)
+    }
+  }
+
+  async function replaceKids(existingId: string) {
+    if (!window.confirm('만들던 가족 초대를 지우고 새로 만들까요? 지운 초대장과 응답은 되돌릴 수 없어요.')) return
+    setPending('kids')
+    try {
+      await api(`/api/invitations/${existingId}`, { method: 'DELETE' })
+      setKidsLimit(null)
+      await create('kids')
     } catch (err) {
       setError((err as Error).message)
       setPending(null)
@@ -185,6 +218,35 @@ export default function EventTypePicker({
           onClick={() => setCoverStep(false)}
           style={{ marginTop: 8 }}
         >
+          <span className={styles.text}>
+            <span className={styles.label}>다른 종류 고르기</span>
+          </span>
+        </button>
+        {error ? <p className={styles.error}>{error}</p> : null}
+      </section>
+    )
+  }
+
+  if (kidsLimit) {
+    return (
+      <section className={styles.group} aria-label="가족 초대 안내" data-testid="kids-limit">
+        <h2 className={styles.groupTitle}>이미 만든 가족 초대가 있어요</h2>
+        <p className={styles.desc}>가족 초대는 동시에 1개만 만들 수 있어요. 이어서 만들거나, 지우고 새로 만들 수 있어요.</p>
+        <button type="button" className={styles.fromBtn} onClick={() => router.push(`/edit/${kidsLimit}`)}>
+          이어서 만들기
+        </button>
+        <button
+          type="button"
+          className={styles.row}
+          disabled={pending !== null}
+          onClick={() => void replaceKids(kidsLimit)}
+          style={{ marginTop: 8 }}
+        >
+          <span className={styles.text}>
+            <span className={styles.label}>지우고 새로 만들기</span>
+          </span>
+        </button>
+        <button type="button" className={styles.row} onClick={() => setKidsLimit(null)} style={{ marginTop: 8 }}>
           <span className={styles.text}>
             <span className={styles.label}>다른 종류 고르기</span>
           </span>
@@ -272,6 +334,7 @@ export function StartFromDesign({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [existing, setExisting] = useState<string | null>(null)
   return (
     <div className={styles.from}>
       <p className={styles.fromSummary}>{summary}</p>
@@ -292,7 +355,9 @@ export function StartFromDesign({
             })
             router.push(`/edit/${id}`)
           } catch (err) {
-            setError((err as Error).message)
+            const e = err as Error & { status?: number; data?: { code?: string; existingId?: string } }
+            if (e.status === 409 && e.data?.code === 'KIDS_LIMIT' && e.data.existingId) setExisting(e.data.existingId)
+            setError(e.message)
             setPending(false)
           }
         }}
@@ -300,6 +365,11 @@ export function StartFromDesign({
         {pending ? '만드는 중…' : '이 구성으로 만들기'}
       </button>
       {error ? <p className={styles.error}>{error}</p> : null}
+      {existing ? (
+        <button type="button" className={styles.fromBtn} onClick={() => router.push(`/edit/${existing}`)}>
+          이어서 만들기
+        </button>
+      ) : null}
     </div>
   )
 }

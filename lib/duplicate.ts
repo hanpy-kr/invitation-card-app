@@ -17,6 +17,7 @@ import { buildTemplate } from '@/shared/templates'
 import { ApiError } from './api'
 import { getDb, schema } from './db/client'
 import { isUuid } from './editor'
+import { assertKidsSlot } from './kids'
 import { randomSlug } from './slug'
 import { copyStored } from './storage'
 
@@ -69,12 +70,14 @@ export async function duplicateInvitation(
     blocks: (BlockInput & { visible: boolean })[]
   }
   if (mode === 'copy') {
+    // 가족 초대 복제: 계정당 만료 안 된 1개(409). 날짜는 지난 날짜라 비우고 새로 고르게 한다
+    if (src.eventType === 'kids') await assertKidsSlot(userId)
     draft = {
       title: `${src.title} (복사본)`.slice(0, 60),
       eventType: src.eventType,
       theme: src.theme,
       font: src.font,
-      eventAt: src.eventAt,
+      eventAt: src.eventType === 'kids' ? null : src.eventAt,
       share,
       blocks: blocks
         // 정산 내역(대시보드가 만든 안내)은 복사하지 않음

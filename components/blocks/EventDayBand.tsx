@@ -20,7 +20,8 @@ export function isEventDay(ctx: Pick<BlockContext, 'eventAt' | 'dateVoting'>, no
 
 /** 행사 당일 표지 아래 버튼 띠: 길 찾기 · 주차 안내 · 전화하기 (해당 블록이 없으면 그 버튼만 숨김) */
 export default function EventDayBand({ blocks, ctx }: { blocks: Block[]; ctx: BlockContext }) {
-  if (ctx.preview || !isEventDay(ctx)) return null
+  // 가족 초대는 지도 · 길찾기를 쓰지 않는다('우리 집' 글자만)
+  if (ctx.preview || ctx.eventType === 'kids' || !isEventDay(ctx)) return null
   const visible = blocks.filter((b) => b.visible)
 
   let map: string | null = null

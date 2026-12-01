@@ -141,7 +141,7 @@ async function main() {
   const none = await anon.request.post(`${BASE}/api/i/${slug}/manito`, { data: {} })
   check(none.status() === 400 || none.status() === 403, `토큰 없음 → ${none.status()}`)
   check(!/가온|나래|다솜|라온/.test(await fake.text()), '403 응답에 이름 없음')
-  const otherSlug = sql(`select slug from invitations where status='published' and slug<>'${slug}' limit 1`)
+  const otherSlug = sql(`select slug from invitations where status='published' and event_type<>'kids' and slug<>'${slug}' limit 1`)
   if (otherSlug) {
     const o = await anon.request.post(`${BASE}/api/i/${otherSlug}/manito`, { data: { editToken: guestCtx[0].token } })
     check([403, 404].includes(o.status()), `다른 초대장에 내 토큰 → ${o.status()}`)

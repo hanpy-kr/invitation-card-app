@@ -3,6 +3,7 @@ import classNames from 'classnames/bind'
 import type { CoverConfig } from '@/shared/blocks'
 import { COVER_RATIO, coverSrc, coverSrcSet, findCover } from '@/shared/covers'
 import { formatDotDate, formatShortDate, formatWeekday, toKstTimeString } from '@/shared/date'
+import { kidsWhenLabel } from '@/shared/kids'
 import { mediaSrc } from '@/shared/media'
 
 import CallaEmboss from './common/CallaEmboss'
@@ -202,6 +203,28 @@ export default function Cover({ config, ctx }: { config: CoverConfig; ctx: Block
       <section className={cls} style={style}>
         {inner}
       </section>
+    )
+  }
+
+  // 가족 초대: 꽃 음각 없이 손글씨 제목만(글자만) 또는 종이에 그린 그림. 크레용 장식은 코드로 그리지 않는다
+  if (ctx.eventType === 'kids') {
+    const drawing = Boolean(photo) && config.kidsCover === 'drawing'
+    return (
+      <Section className={cx('container', 'kids', { text: !photo })}>
+        {ctx.eventAt ? <div className={cx('kids-when')}>{kidsWhenLabel(ctx.eventAt)}</div> : null}
+        {photo ? (
+          <div className={cx('wrap-photo', { 'wrap-drawing': drawing })} data-testid={drawing ? 'kids-drawing' : undefined}>
+            <img
+              src={mediaSrc(ctx.mediaBaseUrl, photo.key)}
+              width={photo.w}
+              height={photo.h}
+              alt={drawing ? '아이가 그린 그림' : '표지 사진'}
+              fetchPriority="high"
+            />
+          </div>
+        ) : null}
+        {titles}
+      </Section>
     )
   }
 

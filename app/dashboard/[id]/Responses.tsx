@@ -67,8 +67,15 @@ export function RsvpList({
             {r.name}
           </span>
           <span className={`${styles.tag} ${r.attending ? styles.yes : ''}`}>
-            {r.attending ? `참석 ${r.partySize}명` : '불참'}
+            {r.attending
+              ? r.answers.late === '1'
+                ? `조금 늦어요${r.answers.eta ? ` · ${r.answers.eta}` : ''}`
+                : `참석 ${r.partySize}명`
+              : '불참'}
           </span>
+          {typeof r.answers.note === 'string' && r.answers.note ? (
+            <span className={styles.answers}>{r.answers.note}</span>
+          ) : null}
           {askMeal && r.attending ? <span className={styles.meta}>{mealLabel(r.meal)}</span> : null}
           <span className={styles.meta}>{formatShortDate(r.createdAt)}</span>
           {dues && r.attending ? (

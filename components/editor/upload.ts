@@ -25,18 +25,57 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
 }
 
+/**
+ * 종이에 그린 그림 보정: 밝기 · 대비를 올려 종이 바탕을 하얗게 만든다(화면에서는 종이 위에 multiply로 얹음).
+ * canvas.filter는 사파리에서 안 되는 경우가 있어 픽셀을 직접 계산한다.
+ */
+export function correctDrawing(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const px = data.data
+  const lut = new Uint8ClampedArray(256)
+  for (let v = 0; v < 256; v++) lut[v] = (v - 128) * 1.25 + 128 + 22
+  for (let i = 0; i < px.length; i += 4) {
+    px[i] = lut[px[i]]
+    px[i + 1] = lut[px[i + 1]]
+    px[i + 2] = lut[px[i + 2]]
+  }
+  ctx.putImageData(data, 0, 0)
+}
+
+async function correctedImage(img: HTMLImageElement): Promise<HTMLImageElement> {
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return img
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  correctDrawing(canvas)
+  const blob = await toBlob(canvas, 'image/png', 1)
+  if (!blob) return img
+  const fixed = new Image()
+  fixed.src = URL.createObjectURL(blob)
+  await fixed.decode()
+  return fixed
+}
+
+export type ResizeOptions = { /** 종이에 그린 그림이면 밝기 · 대비 보정 */ drawing?: boolean }
+
 /** 긴 변 1600px · webp(q 0.8)로 줄임. webp 인코딩을 못 하는 브라우저는 jpeg로 */
-export async function resizeImage(file: File): Promise<Resized> {
+export async function resizeImage(file: File, opts: ResizeOptions = {}): Promise<Resized> {
   if (!file.type.startsWith('image/')) throw new Error('사진 파일만 올릴 수 있어요.')
   const url = URL.createObjectURL(file)
   try {
-    const img = new Image()
+    let img = new Image()
     img.src = url
     try {
       await img.decode()
     } catch {
       throw new Error('이 사진 형식은 열 수 없어요. JPG · PNG로 바꿔서 올려 주세요.')
     }
+    if (opts.drawing) img = await correctedImage(img)
     // 브라우저가 EXIF 회전을 반영한 크기를 준다
     const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
     const width = Math.max(1, Math.round(img.naturalWidth * scale))
@@ -109,8 +148,8 @@ async function put(url: string, type: string, body: Blob) {
 }
 
 /** 리사이즈 → 업로드 주소 받기 → 저장소에 직접 PUT → 완료 등록 */
-export async function uploadImage(invitationId: string, file: File): Promise<MediaRef> {
-  const { blob, width, height, type, share, thumb } = await resizeImage(file)
+export async function uploadImage(invitationId: string, file: File, opts: ResizeOptions = {}): Promise<MediaRef> {
+  const { blob, width, height, type, share, thumb } = await resizeImage(file, opts)
   const { uploadUrl, shareUploadUrl, thumbUploadUrl, token } = await api<Presign>(
     '/api/uploads/presign',
     {

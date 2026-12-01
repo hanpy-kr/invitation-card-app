@@ -13,6 +13,8 @@ import {
   type ShareOverride,
 } from '@/shared/blocks'
 
+import { isKidsExpired } from '@/shared/kids'
+
 import { getDb, schema } from './db/client'
 import { derivedPremiumSql, planOf } from './plan'
 import type { Plan } from '@/shared/entitlements'
@@ -29,6 +31,11 @@ export type PublicInvitation = {
   /** 결제 플랜 (봉투 · 효과, 하단 문구 숨김 판단) */
   plan: Plan
   blocks: Block[]
+  /**
+   * 닫힌 가족 초대(발행 후 72시간 지남). true면 다른 필드는 모두 비어 있다 —
+   * 아이 이름 · 그림 · 문구가 만료 화면 · OG · 공유 카드에 새지 않게 여기서 지운다
+   */
+  expired?: boolean
 }
 
 /**
@@ -53,6 +60,7 @@ export const getPublishedInvitation = cache(
         createdAt: true,
         premiumOrderId: true,
         premiumHub: true,
+        publishedAt: true,
       },
       extras: { derivedPremium: derivedPremiumSql().as('derived_premium') },
       with: {
@@ -63,6 +71,20 @@ export const getPublishedInvitation = cache(
       },
     })
     if (!row || row.status !== 'published') return null
+    if (row.eventType === 'kids' && isKidsExpired(row.publishedAt))
+      return {
+        id: row.id,
+        slug: row.slug,
+        eventType: 'kids',
+        title: '',
+        eventAt: null,
+        theme: 'classic',
+        font: null,
+        share: parseShareOverride(null),
+        plan: 'kids',
+        blocks: [],
+        expired: true,
+      }
     return {
       id: row.id,
       slug: row.slug,

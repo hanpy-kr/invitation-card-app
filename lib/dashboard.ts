@@ -59,6 +59,7 @@ export async function listMyInvitations(userId: string) {
       newResponses: sql<number>`count(${rsvps.id}) filter (where ${rsvps.createdAt} > coalesce(${seen.seenAt}, 'epoch'))::int`,
       isOwner: sql<boolean>`${inv.ownerId} = ${userId}`,
       createdAt: inv.createdAt,
+      publishedAt: inv.publishedAt,
       premiumHub: inv.premiumHub,
       premiumOrderId: inv.premiumOrderId,
       derivedPremium: derivedPremiumSql(),

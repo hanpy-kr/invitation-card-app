@@ -11,8 +11,10 @@ import {
   type RsvpInput,
 } from '@/shared/guest'
 import { cleanAnswers } from '@/shared/rsvp-questions'
+import { cleanQuickAnswers } from '@/shared/kids'
 
 import { ApiError } from './api'
+import { assertKidsOpen } from './kids'
 import { notifyNewRsvp } from './notify'
 import { verifyPayload } from './auth/token'
 import { getDb, schema } from './db/client'
@@ -24,7 +26,7 @@ async function getTarget<K extends BlockType>(slug: string, type: K) {
   if (!/^[a-z0-9]{8}$/.test(slug)) throw new ApiError(404, '초대장을 찾을 수 없어요.')
   const row = await getDb().query.invitations.findFirst({
     where: eq(schema.invitations.slug, slug),
-    columns: { id: true, status: true },
+    columns: { id: true, status: true, eventType: true, publishedAt: true },
     with: {
       blocks: {
         columns: { config: true },
@@ -34,6 +36,7 @@ async function getTarget<K extends BlockType>(slug: string, type: K) {
     },
   })
   if (!row || row.status !== 'published') throw new ApiError(404, '초대장을 찾을 수 없어요.')
+  assertKidsOpen(row)
   const block = row.blocks[0]
   if (!block) throw new ApiError(404, '이 초대장은 지금 받지 않아요.')
   return { invitationId: row.id, config: parseBlockConfig(type, block.config) as BlockConfigMap[K] }
@@ -65,18 +68,22 @@ async function findOwnRsvp(invitationId: string, editToken: string | undefined) 
 export async function submitRsvp(slug: string, input: RsvpInput): Promise<{ editToken: string }> {
   const { invitationId, config } = await getTarget(slug, 'rsvp')
   if (isPastDeadline(config.deadline)) throw new ApiError(403, '응답 마감일이 지났어요.')
-  if (input.attending && input.partySize > config.maxPartySize) {
+  if (config.mode !== 'quick' && input.attending && input.partySize > config.maxPartySize) {
     throw new ApiError(400, `한 번에 ${config.maxPartySize}명까지 알려 주실 수 있어요.`)
   }
-  const cleaned = cleanAnswers(config.questions, input.attending, input.answers)
+  const quick = config.mode === 'quick'
+  const cleaned = quick
+    ? cleanQuickAnswers(input.attending, input.answers)
+    : cleanAnswers(config.questions, input.attending, input.answers)
   if ('error' in cleaned) throw new ApiError(400, cleaned.error)
   // 보낼 때마다 토큰을 새로 발급 (이전 토큰은 무효)
   const { token, hash } = newGuestToken()
   const values = {
-    name: input.name,
+    // 빠른 답장(가족 초대): 이름을 받지 않고 받는 분 호칭으로 저장. 인원은 1명, 식사 · 명단 없음
+    name: quick ? config.recipient.trim() || '가족' : input.name,
     attending: input.attending,
-    partySize: input.attending ? input.partySize : 0,
-    meal: input.attending && config.askMeal ? input.meal : null,
+    partySize: input.attending ? (quick ? 1 : input.partySize) : 0,
+    meal: !quick && input.attending && config.askMeal ? input.meal : null,
     answers: cleaned.answers,
     editTokenHash: hash,
   }

@@ -1,3 +1,4 @@
+import { KIDS_PRICE_NOTE } from '@/shared/kids'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -128,6 +129,7 @@ export default async function PricingPage() {
             결제한 결혼 · 돌잔치 초대장에서 만든 청첩장 모임 · 감사장에는 추가 결제 없이 프리미엄이
             함께 적용돼요.
           </li>
+          <li data-testid="pricing-kids">{KIDS_PRICE_NOTE}. 결제 없이 봉투 · 효과를 쓸 수 있고, 하단 문구는 숨길 수 없어요.</li>
           <li>
             유료 결제가 시작되기 전에 만든 초대장은 프리미엄 기능을 그대로 쓸 수 있어요.
           </li>

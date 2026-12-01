@@ -20,6 +20,7 @@ export const EVENT_TYPES = [
   'housewarming',
   'thanks',
   'christmas',
+  'kids',
 ] as const
 export type EventType = (typeof EVENT_TYPES)[number]
 
@@ -34,16 +35,18 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   housewarming: '집들이',
   thanks: '감사장',
   christmas: '크리스마스 파티',
+  kids: '가족 초대',
 }
 
 /** 참석자 명단 공개 기본값: 모임형 켜짐, 결혼 · 돌 꺼짐 */
 export function defaultShowAttendees(eventType: EventType): boolean {
-  return eventType !== 'wedding' && eventType !== 'dol'
+  return eventType !== 'wedding' && eventType !== 'dol' && eventType !== 'kids'
 }
 
 /** 화면에 보여 줄 순서 (/new 선택 · 편집기) */
 export const EVENT_TYPE_ORDER: readonly EventType[] = [
   'wedding',
+  'kids',
   'christmas',
   'yearend',
   'prewedding',
@@ -182,6 +185,8 @@ export const coverConfigSchema = z.object({
   effectDuration: z.enum(['loop', 'once']).default('loop'),
   /** 도장 글자(최대 3자). 비어 있으면 표지 제목의 첫 글자 */
   sealText: shortText(3).default(''),
+  /** (가족 초대) 표지 모양: crayon = 손글씨 편지 · house = 종이에 그린 그림 */
+  kidsCover: z.enum(['letter', 'drawing']).default('letter'),
 })
 
 export const greetingConfigSchema = z.object({
@@ -203,6 +208,9 @@ export const greetingConfigSchema = z.object({
     )
     .max(2)
     .default([]),
+  /** (가족 초대) 받는 분 호칭(아빠 · 엄마 · 할머니 …)과 초대하는 아이 이름(1~3명) */
+  recipient: shortText(10).default(''),
+  children: z.array(shortText(10)).max(3).default([]),
 })
 
 export const galleryConfigSchema = z.object({
@@ -254,6 +262,10 @@ export const rsvpConfigSchema = z.object({
    * 값이 없는 1차 블록은 꺼짐 — 안내 없이 응답한 하객 이름이 갑자기 공개되지 않게
    */
   showAttendees: z.boolean().default(false),
+  /** 답장 방식. quick = [갈게요] [조금 늦어요] [오늘은 어려워요] 세 버튼(가족 초대). 이름 · 인원 · 식사를 묻지 않음 */
+  mode: z.enum(['full', 'quick']).default('full'),
+  /** quick 모드에서 응답을 저장하는 이름(받는 분 호칭) */
+  recipient: shortText(10).default(''),
   /** (크리스마스) 선물 교환 마니또 — 켜면 대시보드 '선물 교환' 패널과 하객 [내 마니또 보기]가 생김 */
   manito: z.boolean().default(false),
   /** 주최자가 만든 질문 (최대 5개). 답은 rsvps.answers에 {질문id: 값} */

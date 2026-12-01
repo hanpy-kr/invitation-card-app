@@ -7,6 +7,7 @@ import type { VoteCancelInput, VoteInput } from '@/shared/guest'
 import { usableOptions, type VoteResults } from '@/shared/vote'
 
 import { ApiError } from './api'
+import { assertKidsOpen } from './kids'
 import { editableInvitationIds } from './access'
 import { getDb, schema } from './db/client'
 import { hashGuestToken, isGuestToken, newGuestToken } from './guest-token'
@@ -18,7 +19,7 @@ async function getVoteTarget(slug: string) {
   if (!/^[a-z0-9]{8}$/.test(slug)) throw new ApiError(404, '초대장을 찾을 수 없어요.')
   const row = await getDb().query.invitations.findFirst({
     where: eq(invitations.slug, slug),
-    columns: { id: true, status: true },
+    columns: { id: true, status: true, eventType: true, publishedAt: true },
     with: {
       blocks: {
         columns: { config: true },
@@ -28,6 +29,7 @@ async function getVoteTarget(slug: string) {
     },
   })
   if (!row || row.status !== 'published') throw new ApiError(404, '초대장을 찾을 수 없어요.')
+  assertKidsOpen(row)
   if (!row.blocks[0]) throw new ApiError(404, '이 초대장은 투표를 받지 않아요.')
   return { invitationId: row.id, config: parseBlockConfig('vote', row.blocks[0].config) }
 }

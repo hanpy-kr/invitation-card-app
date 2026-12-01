@@ -17,6 +17,8 @@ export const metadata: Metadata = {
 /** 카카오톡 채널 문의 주소. ⏸ 채널 개설 후 넣기 (비어 있으면 이메일만 보임) */
 const KAKAO_CHANNEL_URL = ''
 
+import { KIDS_PRICE_NOTE } from '@/shared/kids'
+
 type Faq = { q: string; a: React.ReactNode }
 
 const SECTIONS: { title: string; items: Faq[] }[] = [
@@ -36,6 +38,16 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
       {
         q: '돈이 드나요?',
         a: <>지금은 모든 기능을 무료로 쓸 수 있어요.</>,
+      },
+      {
+        q: '가족 초대는 뭐예요? 얼마예요?',
+        a: (
+          <>
+            아이가 아빠 · 엄마 · 할머니에게 &lsquo;빨리 오세요&rsquo; 하고 보내는 초대장이에요.{' '}
+            <b>{KIDS_PRICE_NOTE}</b>예요. 날짜는 오늘 · 내일 · 모레만 고를 수 있고, 처음 발행하고 72시간이
+            지나면 링크가 닫혀요(만든 사람은 응답을 계속 볼 수 있어요). 닫힌 뒤에는 새로 만들 수 있어요.
+          </>
+        ),
       },
       {
         q: '받은 초대장처럼 만들고 싶어요.',

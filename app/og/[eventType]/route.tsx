@@ -26,6 +26,7 @@ const LABEL: Record<EventType, string> = {
   housewarming: 'HOUSEWARMING',
   thanks: 'THANK YOU',
   christmas: 'MERRY CHRISTMAS',
+  kids: 'YOU ARE INVITED',
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ eventType: string }> }) {

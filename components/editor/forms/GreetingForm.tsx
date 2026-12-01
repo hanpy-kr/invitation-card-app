@@ -1,6 +1,7 @@
 'use client'
 
 import { GREETING_PRESETS } from '@/shared/greeting-presets'
+import { KIDS_MAX_CHILDREN, KIDS_RECIPIENTS, fillKidsTokens } from '@/shared/kids'
 import type { EventType } from '@/shared/blocks'
 import { useState } from 'react'
 
@@ -29,6 +30,7 @@ export default function GreetingForm({
     set({ message: text })
     setPicking(false)
   }
+  if (eventType === 'kids') return <KidsGreeting config={config} update={update} />
   const hosts = config.hosts.length > 0 ? config.hosts : ['']
   const families = Array.from(
     { length: MAX_FAMILIES },
@@ -250,3 +252,133 @@ export default function GreetingForm({
     </>
   )
 }
+
+/** 가족 초대 인사말: 받는 분 · 아이 이름 · 추천 문구(이름 뒤에 조사가 붙지 않는 문구라 받침 걱정 없음) */
+function KidsGreeting({ config, update }: Pick<FormProps<'greeting'>, 'config' | 'update'>) {
+  const set = patcher(update)
+  const [picking, setPicking] = useState(false)
+  const presets = GREETING_PRESETS.kids
+  const preset = (RECIPIENT_PRESET as readonly string[]).includes(config.recipient) ? config.recipient : '직접'
+  const children = config.children.length > 0 ? config.children : ['']
+  const setChild = (idx: number, v: string) =>
+    update((c) => {
+      const next = c.children.length > 0 ? [...c.children] : ['']
+      next[idx] = v
+      return { ...c, children: next }
+    })
+  return (
+    <>
+      <div className={fieldStyles.field} role="group" aria-label="받는 분">
+        <span>누구에게 보내요?</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {[...KIDS_RECIPIENTS, '직접'].map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={preset === r}
+              data-testid={`kids-recipient-${r}`}
+              style={{
+                minHeight: 'var(--tap)',
+                padding: '0 14px',
+                border: '1px solid var(--btn-line)',
+                borderRadius: 2,
+                background: preset === r ? 'var(--ink)' : 'none',
+                color: preset === r ? 'var(--paper-surface, #fff)' : 'var(--ink)',
+              }}
+              onClick={() => set({ recipient: r === '직접' ? '' : r })}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        {preset === '직접' ? (
+          <input
+            className={fieldStyles.input}
+            value={config.recipient}
+            maxLength={10}
+            placeholder="예) 삼촌"
+            aria-label="받는 분 호칭"
+            onChange={(e) => set({ recipient: e.target.value })}
+          />
+        ) : null}
+      </div>
+      <div className={fieldStyles.field}>
+        <span>
+          초대하는 아이 <em className={fieldStyles.hint}>1~{KIDS_MAX_CHILDREN}명 · 이름이나 별명</em>
+        </span>
+        {children.map((name, idx) => (
+          <div key={idx} style={{ display: 'flex', gap: 6 }}>
+            <input
+              className={fieldStyles.input}
+              value={name}
+              maxLength={10}
+              placeholder={idx === 0 ? '예) 지우' : '이름'}
+              aria-label={`아이 이름 ${idx + 1}`}
+              onChange={(e) => setChild(idx, e.target.value)}
+            />
+            {children.length > 1 ? (
+              <button
+                type="button"
+                aria-label={`아이 ${idx + 1} 빼기`}
+                style={{ border: 0, background: 'none', fontSize: 18, color: 'var(--muted)', padding: '0 8px' }}
+                onClick={() => update((c) => ({ ...c, children: c.children.filter((_, i) => i !== idx) }))}
+              >
+                ✕
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {children.length < KIDS_MAX_CHILDREN ? (
+          <button
+            type="button"
+            style={{ alignSelf: 'flex-start', border: 0, background: 'none', color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 4, padding: '4px 0' }}
+            onClick={() => update((c) => ({ ...c, children: [...(c.children.length ? c.children : ['']), ''] }))}
+          >
+            + 아이 추가
+          </button>
+        ) : null}
+      </div>
+      <TextArea
+        label="하고 싶은 말"
+        hint="줄바꿈이 그대로 보여요"
+        value={config.message}
+        maxLength={300}
+        rows={5}
+        onChange={(message) => set({ message })}
+      />
+      <button
+        type="button"
+        aria-expanded={picking}
+        style={{ alignSelf: 'flex-start', border: '1px solid var(--btn-line)', borderRadius: 2, background: 'none', color: 'var(--ink)', minHeight: 'var(--tap)', padding: '0 14px' }}
+        onClick={() => setPicking((v) => !v)}
+      >
+        추천 문구
+      </button>
+      {picking ? (
+        <ul aria-label="추천 문구 목록" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+          {presets.map((text, i) => {
+            const filled = fillKidsTokens(text, config.recipient, config.children)
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-label={`추천 문구 ${i + 1} 고르기`}
+                  style={{ width: '100%', textAlign: 'left', whiteSpace: 'pre-line', border: '1px solid var(--paper-line)', background: 'var(--paper-surface)', padding: '10px 12px', fontSize: 13, lineHeight: 1.7, minHeight: 'var(--tap)' }}
+                  onClick={() => {
+                    set({ message: filled })
+                    setPicking(false)
+                  }}
+                >
+                  {filled}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+      <p className={fieldStyles.hint}>아이 얼굴 · 학교 · 집 주소는 넣지 않는 걸 권해요.</p>
+    </>
+  )
+}
+
+const RECIPIENT_PRESET = KIDS_RECIPIENTS

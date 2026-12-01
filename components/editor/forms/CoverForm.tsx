@@ -152,6 +152,45 @@ export default function CoverForm({
     ) : null}
     </>
   )
+  if (eventType === 'kids') {
+    const drawing = config.kidsCover === 'drawing'
+    return (
+      <>
+        <Segmented
+          label="표지 모양"
+          value={config.layout === 'photo' ? 'photo' : 'text'}
+          options={[
+            { value: 'text', label: '글자만 (손글씨 편지)' },
+            { value: 'photo', label: '그림 · 사진' },
+          ]}
+          onChange={(layout) => set({ layout, designKey: null })}
+        />
+        {config.layout === 'photo' ? (
+          <>
+            <Toggle
+              label="종이에 그린 그림이에요"
+              checked={drawing}
+              onChange={(v) => set({ kidsCover: v ? 'drawing' : 'letter' })}
+            />
+            <p className={styles.hint} data-testid="kids-drawing-hint">
+              {drawing
+                ? '올릴 때 밝기와 대비를 자동으로 보정해서, 종이 위에 그린 선이 또렷하게 보여요.'
+                : '아이 얼굴이 나오는 사진은 올리지 않는 걸 권해요.'}
+            </p>
+            <SingleImageField
+              label={drawing ? '아이가 그린 그림' : '표지 사진'}
+              value={config.image}
+              drawing={drawing}
+              onChange={(image) => set({ image })}
+            />
+          </>
+        ) : null}
+        <TextField label="큰 제목" value={config.title} maxLength={40} onChange={(title) => set({ title })} />
+        <TextField label="작은 제목" value={config.subtitle} maxLength={60} onChange={(subtitle) => set({ subtitle })} />
+        <p className={styles.hint}>날짜와 시간은 표지에 &lsquo;오늘 저녁 7시&rsquo;처럼 보여요.</p>
+      </>
+    )
+  }
   return (
     <>
       <Segmented

@@ -1,4 +1,6 @@
 import { coverStart, defaultCoverKey } from './covers'
+import { GREETING_PRESETS } from './greeting-presets'
+import { KIDS_DEFAULT_RECIPIENT, fillKidsTokens } from './kids'
 import { GIFT_QUESTION_ID, GIFT_YES, GIFT_NO } from './manito'
 import {
   defaultShowAttendees,
@@ -340,6 +342,56 @@ const TEMPLATES: Record<EventType, Template> = {
           ],
         },
       },
+    ],
+  },
+  kids: {
+    title: '[아이 이름]의 초대장',
+    theme: 'sky',
+    blocks: [
+      {
+        type: 'cover',
+        config: {
+          // 글자만 있는 편지 표지(손글씨). 그림을 올리면 '종이에 그린 그림'으로 바꿈
+          layout: 'text',
+          designKey: null,
+          title: `${KIDS_DEFAULT_RECIPIENT}, 빨리 오세요!`,
+          subtitle: '[아이 이름] 드림',
+          kidsCover: 'letter',
+          effect: 'none',
+          intro: 'none',
+        },
+      },
+      {
+        type: 'greeting',
+        config: {
+          icon: 'none',
+          title: '',
+          message: fillKidsTokens(GREETING_PRESETS.kids[0], KIDS_DEFAULT_RECIPIENT, []),
+          hosts: [],
+          showEventDate: false,
+          recipient: KIDS_DEFAULT_RECIPIENT,
+          children: [],
+        },
+      },
+      {
+        type: 'rsvp',
+        config: {
+          title: '답장 보내기',
+          message: '',
+          mode: 'quick',
+          recipient: KIDS_DEFAULT_RECIPIENT,
+          showAttendees: false,
+        },
+      },
+      { type: 'location', hidden: true, config: { title: '모이는 곳' } },
+      {
+        type: 'notice',
+        config: {
+          title: `${KIDS_DEFAULT_RECIPIENT} 미션`,
+          items: [{ title: '오늘의 미션', body: '[오늘 해 주었으면 하는 일을 적어 주세요 (예: 손 씻고 오기)]' }],
+        },
+      },
+      { type: 'gallery', config: { title: '그림 더 보기', images: [], layout: 'grid', collapse: false } },
     ],
   },
   christmas: {
