@@ -372,7 +372,11 @@ function CardV({ it }: { it: CardItem }) {
               className={`${styles.plan} ${it.plan === 'paid' ? styles.planPaid : styles.planPerk}`}
               data-testid="plan-badge"
             >
-              {it.plan === 'paid' ? '프리미엄 · 결제' : planText(it.plan)}
+              {it.plan === 'paid'
+                ? '프리미엄 · 결제'
+                : it.plan === 'perk' && it.eventType === 'kids'
+                  ? '가족 초대 · 무료'
+                  : planText(it.plan)}
             </span>
           ) : null}
         </div>
